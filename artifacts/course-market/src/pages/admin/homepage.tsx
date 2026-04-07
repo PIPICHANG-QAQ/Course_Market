@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { mockCourses, mockSeries } from "@/data/mockData";
-import { useHomepage, HeroConfig, SectionConfig } from "@/contexts/HomepageContext";
+import { useHomepage, HeroConfig, SectionConfig, SectionId, SECTION_CATALOG } from "@/contexts/HomepageContext";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import {
   Monitor, Award, Layers, Compass, ChevronUp, ChevronDown, Plus, X,
-  Search, Save, RotateCcw, Eye, GripVertical, BookOpen, Star, Play
+  Search, Save, RotateCcw, Eye, GripVertical, BookOpen, Star, Play,
+  BarChart2, Sparkles, Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,24 @@ const SECTION_ICON_MAP: Record<string, React.ReactNode> = {
   recommended_courses: <Award className="h-4 w-4 text-amber-500" />,
   subject_grid: <Compass className="h-4 w-4 text-blue-500" />,
   hot_series: <Layers className="h-4 w-4 text-indigo-500" />,
+  stats_bar: <BarChart2 className="h-4 w-4 text-emerald-500" />,
+  latest_courses: <Sparkles className="h-4 w-4 text-purple-500" />,
+};
+
+const CATALOG_ICON_MAP: Record<string, React.ReactNode> = {
+  Award: <Award className="h-5 w-5" />,
+  Compass: <Compass className="h-5 w-5" />,
+  Layers: <Layers className="h-5 w-5" />,
+  BarChart2: <BarChart2 className="h-5 w-5" />,
+  Sparkles: <Sparkles className="h-5 w-5" />,
+};
+
+const CATALOG_COLOR_MAP: Record<string, string> = {
+  recommended_courses: "bg-amber-50 text-amber-600 border-amber-200",
+  subject_grid: "bg-blue-50 text-blue-600 border-blue-200",
+  hot_series: "bg-indigo-50 text-indigo-600 border-indigo-200",
+  stats_bar: "bg-emerald-50 text-emerald-600 border-emerald-200",
+  latest_courses: "bg-purple-50 text-purple-600 border-purple-200",
 };
 
 export default function AdminHomepagePage() {
@@ -29,10 +48,14 @@ export default function AdminHomepagePage() {
   const [sections, setSections] = useState<SectionConfig[]>(() =>
     [...config.sections].sort((a, b) => a.order - b.order)
   );
+  const [showAddPanel, setShowAddPanel] = useState(false);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>(config.recommendedCourseIds);
   const [heroForm, setHeroForm] = useState<HeroConfig>(config.hero);
   const [courseSearch, setCourseSearch] = useState("");
   const [courseSubjectFilter, setCourseSubjectFilter] = useState("全部");
+
+  const activeSectionIds = new Set(sections.map(s => s.id));
+  const availableCatalogItems = SECTION_CATALOG.filter(item => !activeSectionIds.has(item.id));
 
   const availableSubjects = ["全部", ...Array.from(new Set(mockCourses.filter(c => c.status === "published").map(c => c.subject)))];
 
@@ -63,6 +86,28 @@ export default function AdminHomepagePage() {
 
   const toggleSection = (id: string) => {
     setSections(prev => prev.map(s => s.id === id ? { ...s, enabled: !s.enabled } : s));
+  };
+
+  const deleteSection = (id: string) => {
+    setSections(prev => {
+      const filtered = prev.filter(s => s.id !== id);
+      return filtered.map((s, i) => ({ ...s, order: i }));
+    });
+  };
+
+  const addSection = (id: SectionId) => {
+    const catalogItem = SECTION_CATALOG.find(c => c.id === id);
+    if (!catalogItem) return;
+    const newSection: SectionConfig = {
+      id,
+      label: catalogItem.label,
+      icon: catalogItem.icon,
+      enabled: true,
+      order: sections.length,
+    };
+    setSections(prev => [...prev, newSection]);
+    setShowAddPanel(false);
+    toast({ title: "已添加区块", description: `「${catalogItem.label}」已添加到首页末尾` });
   };
 
   const addCourse = (courseId: string) => {
@@ -145,21 +190,80 @@ export default function AdminHomepagePage() {
         <TabsContent value="sections" className="mt-6 space-y-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">区块管理</CardTitle>
-              <CardDescription>启用或禁用首页各显示区块，拖动上下箭头调整显示顺序。「继续学习」区块由系统根据用户学习进度自动展示，不支持配置。</CardDescription>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <CardTitle className="text-base">区块管理</CardTitle>
+                  <CardDescription className="mt-1">
+                    添加、删除或禁用首页各展示区块，用上下箭头调整顺序。「继续学习」由系统根据用户学习进度自动展示，不支持编辑。
+                  </CardDescription>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 gap-1.5 border-blue-300 text-blue-600 hover:bg-blue-50"
+                  onClick={() => setShowAddPanel(v => !v)}
+                  disabled={availableCatalogItems.length === 0}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  添加区块
+                  {availableCatalogItems.length > 0 && (
+                    <span className="ml-0.5 bg-blue-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+                      {availableCatalogItems.length}
+                    </span>
+                  )}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="rounded-lg border border-slate-200 overflow-hidden divide-y divide-slate-100">
-                <div className="flex items-center gap-3 px-4 py-3 bg-slate-50">
-                  <div className="flex items-center gap-2 w-8">
-                    <GripVertical className="h-4 w-4 text-slate-300" />
+
+              {/* Add-block panel */}
+              {showAddPanel && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold text-blue-800">选择要添加的区块</p>
+                    <button onClick={() => setShowAddPanel(false)} className="text-blue-400 hover:text-blue-600">
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {availableCatalogItems.map(item => (
+                      <button
+                        key={item.id}
+                        onClick={() => addSection(item.id)}
+                        className={cn(
+                          "flex items-start gap-3 p-3 rounded-lg border text-left transition-all hover:shadow-sm",
+                          CATALOG_COLOR_MAP[item.id],
+                          "hover:brightness-95"
+                        )}
+                      >
+                        <div className="mt-0.5 shrink-0">
+                          {CATALOG_ICON_MAP[item.icon]}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold leading-tight">{item.label}</p>
+                          <p className="text-xs mt-0.5 opacity-70 leading-snug">{item.description}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  {availableCatalogItems.length === 0 && (
+                    <p className="text-sm text-blue-600 text-center py-2">所有区块已全部添加</p>
+                  )}
+                </div>
+              )}
+
+              {/* Section list */}
+              <div className="rounded-lg border border-slate-200 overflow-hidden divide-y divide-slate-100">
+                <div className="flex items-center gap-3 px-4 py-2.5 bg-slate-50">
+                  <div className="w-8"></div>
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex-1">区块名称</span>
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">状态</span>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-16 text-center">显示</span>
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">排序</span>
+                  <div className="w-8"></div>
                 </div>
 
-                <div className="px-4 py-3 flex items-center gap-3 bg-slate-50/50 opacity-60">
+                {/* Fixed: 继续学习 */}
+                <div className="px-4 py-3 flex items-center gap-3 bg-slate-50/50 opacity-55">
                   <div className="w-8 flex items-center justify-center">
                     <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
                   </div>
@@ -168,11 +272,19 @@ export default function AdminHomepagePage() {
                     <span className="text-sm font-medium text-slate-700">继续学习</span>
                     <Badge variant="outline" className="text-xs ml-1 text-slate-400 border-slate-200">自动展示</Badge>
                   </div>
-                  <div className="w-20 flex justify-center">
-                    <Badge className="bg-emerald-100 text-emerald-700 border-0 text-xs">固定</Badge>
+                  <div className="w-16 flex justify-center">
+                    <Badge className="bg-slate-100 text-slate-500 border-0 text-xs">固定</Badge>
                   </div>
                   <div className="w-20"></div>
+                  <div className="w-8"></div>
                 </div>
+
+                {sections.length === 0 && (
+                  <div className="px-4 py-10 flex flex-col items-center gap-2 text-slate-400">
+                    <Plus className="h-8 w-8 text-slate-200" />
+                    <p className="text-sm">暂无区块，点击「添加区块」开始配置</p>
+                  </div>
+                )}
 
                 {sections.map((section, idx) => (
                   <div
@@ -194,14 +306,14 @@ export default function AdminHomepagePage() {
                         <Badge variant="outline" className="text-xs text-slate-400 border-slate-200">已隐藏</Badge>
                       )}
                     </div>
-                    <div className="w-20 flex justify-center">
+                    <div className="w-16 flex justify-center">
                       <Switch
                         checked={section.enabled}
                         onCheckedChange={() => toggleSection(section.id)}
-                        className="data-[state=checked]:bg-blue-500"
+                        className="data-[state=checked]:bg-blue-500 scale-90"
                       />
                     </div>
-                    <div className="w-20 flex items-center justify-center gap-1">
+                    <div className="w-20 flex items-center justify-center gap-0.5">
                       <Button
                         variant="ghost" size="icon"
                         className="h-7 w-7 text-slate-400 hover:text-slate-700"
@@ -219,11 +331,24 @@ export default function AdminHomepagePage() {
                         <ChevronDown className="h-4 w-4" />
                       </Button>
                     </div>
+                    <div className="w-8 flex items-center justify-center">
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-7 w-7 text-red-300 hover:text-red-500 hover:bg-red-50"
+                        onClick={() => deleteSection(section.id)}
+                        title="删除区块"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
 
-              <div className="flex justify-end pt-2">
+              <div className="flex items-center justify-between pt-1">
+                <p className="text-xs text-slate-400">
+                  当前已添加 <span className="font-semibold text-slate-600">{sections.length}</span> 个区块，共 {SECTION_CATALOG.length} 种可选
+                </p>
                 <Button onClick={saveSections} className="gap-2">
                   <Save className="h-4 w-4" />
                   保存排列
@@ -241,6 +366,7 @@ export default function AdminHomepagePage() {
                   <p className="text-blue-600 text-xs">
                     继续学习（固定）
                     {sections.filter(s => s.enabled).sort((a, b) => a.order - b.order).map(s => ` → ${s.label}`)}
+                    {sections.filter(s => s.enabled).length === 0 && " → （无其他区块）"}
                   </p>
                 </div>
               </div>
@@ -251,7 +377,6 @@ export default function AdminHomepagePage() {
         {/* ─── Tab 2: 推荐课程 ─── */}
         <TabsContent value="courses" className="mt-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Left: Available courses */}
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">课程库</CardTitle>
@@ -322,7 +447,6 @@ export default function AdminHomepagePage() {
               </CardContent>
             </Card>
 
-            {/* Right: Selected courses */}
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -402,7 +526,6 @@ export default function AdminHomepagePage() {
         {/* ─── Tab 3: 横幅配置 ─── */}
         <TabsContent value="hero" className="mt-6">
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {/* Form */}
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">横幅文案设置</CardTitle>
@@ -486,7 +609,6 @@ export default function AdminHomepagePage() {
               </CardContent>
             </Card>
 
-            {/* Preview */}
             <div className="space-y-4">
               <Card>
                 <CardHeader className="pb-3">

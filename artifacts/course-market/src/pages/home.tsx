@@ -5,7 +5,7 @@ import { CourseCard } from "@/components/cards/CourseCard";
 import { SeriesCard } from "@/components/cards/SeriesCard";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Play, BookOpen, Compass, Award, Lightbulb, FlaskConical, History, Laptop, Scale, Palette, Layers, MessageCircle } from "lucide-react";
+import { ArrowRight, Play, BookOpen, Compass, Award, Lightbulb, FlaskConical, History, Laptop, Scale, Palette, Layers, MessageCircle, BarChart2, Sparkles, Users, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 
 const subjectIcons: Record<string, React.ReactNode> = {
@@ -100,6 +100,64 @@ export default function HomePage() {
             </div>
           </section>
         ) : null;
+
+      case "stats_bar": {
+        const totalCourses = mockCourses.filter(c => c.status === "published").length;
+        const totalSubjects = new Set(mockCourses.map(c => c.subject)).size;
+        const totalLearners = mockCourses.reduce((sum, c) => sum + c.enrollCount, 0);
+        const totalHours = mockCourses.reduce((sum, c) => {
+          const h = parseFloat(c.duration?.replace(/[^0-9.]/g, "") || "0");
+          return sum + (isNaN(h) ? 0 : h);
+        }, 0);
+        const stats = [
+          { icon: <BookOpen className="h-5 w-5" />, value: totalCourses + "+", label: "精品课程", color: "text-blue-500" },
+          { icon: <Users className="h-5 w-5" />, value: totalLearners.toLocaleString() + "+", label: "学习人次", color: "text-emerald-500" },
+          { icon: <Compass className="h-5 w-5" />, value: totalSubjects + "门", label: "覆盖学科", color: "text-indigo-500" },
+          { icon: <Clock className="h-5 w-5" />, value: Math.round(totalHours) + "h+", label: "课程时长", color: "text-amber-500" },
+        ];
+        return (
+          <section key="stats_bar" className="bg-muted/20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-10 border-y border-border/40">
+            <div className="container mx-auto max-w-4xl">
+              <h2 className="text-xl font-bold tracking-tight text-foreground mb-6 text-center flex items-center justify-center gap-2">
+                <BarChart2 className="h-5 w-5 text-emerald-500" /> 平台数据
+              </h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {stats.map((stat, i) => (
+                  <div key={i} className="flex flex-col items-center justify-center p-5 rounded-2xl bg-card border border-border/50 shadow-sm">
+                    <div className={`mb-2 ${stat.color}`}>{stat.icon}</div>
+                    <p className={`text-2xl font-extrabold tracking-tight ${stat.color}`}>{stat.value}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      }
+
+      case "latest_courses": {
+        const latestCourses = [...mockCourses]
+          .filter(c => c.status === "published")
+          .slice(-4)
+          .reverse();
+        return latestCourses.length > 0 ? (
+          <section key="latest_courses">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                <Sparkles className="h-6 w-6 text-purple-500" /> 最新上架
+              </h2>
+              <Link to="/courses" className="text-sm font-medium text-primary hover:underline flex items-center">
+                查看全部课程 <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {latestCourses.map((course) => (
+                <CourseCard key={course.id} course={course} />
+              ))}
+            </div>
+          </section>
+        ) : null;
+      }
 
       default:
         return null;
