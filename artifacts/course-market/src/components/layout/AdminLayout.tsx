@@ -11,6 +11,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -22,6 +23,7 @@ const navItems = [
   { href: "/admin/series", label: "专题管理", icon: Layers },
   { href: "/admin/users", label: "用户管理", icon: Users },
   { href: "/admin/reports", label: "数据报表", icon: BarChart2 },
+  { href: "/admin/dictionary", label: "字典管理", icon: Database },
 ];
 
 export function AdminLayout({ children }: { children: ReactNode }) {

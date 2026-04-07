@@ -48,7 +48,10 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
   - `/admin/series` — Series CRUD with course selection, in-memory state
   - `/admin/users` — User management with role/status toggle, filter, CRUD; 12 mock users
   - `/admin/reports` — 3 recharts charts: bar (monthly trends), pie (subject distribution), horizontal bar (top courses)
+  - `/admin/dictionary` — **字典管理**: 3-pane data dictionary hub (groups → dicts → items); full CRUD with enable/disable, reorder, color picker; DictContext provides data to all consumers
 - **Data model**: Course has `sections[]` → `lectures[]` → `materials[]`; `certificate` object; `whatYouLearn`, `requirements`, `targetAudience`, `instructorBio`
+- **Dictionary codes**: SUBJECT, GRADE, COURSE_TYPE, COURSE_TAG, LEVEL, USER_ROLE, USER_STATUS, COURSE_STATUS, LECTURE_TYPE
+- **DictContext** (`src/contexts/DictContext.tsx`): `getEnabledItems(code)` used by course-editor dropdowns and tag chips; changing dict items updates all consumers live
 - **Key components**: `CourseCard`, `SeriesCard`, `FilterSidebar`, `Navbar`, `Layout`, `AdminLayout`
 
 ### API Server (`artifacts/api-server`)

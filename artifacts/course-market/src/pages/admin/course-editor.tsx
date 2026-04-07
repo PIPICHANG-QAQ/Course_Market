@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { mockCourses, Course, Section, Lecture, CourseMaterial } from "@/data/mockData";
+import { useDict } from "@/contexts/DictContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,15 +19,6 @@ import {
   FileText, GraduationCap, Award, X, Pencil, Check,
 } from "lucide-react";
 
-const SUBJECTS = ["数学", "语文", "英语", "科学", "历史", "道德与法治", "信息技术", "美术", "综合"];
-const GRADES = ["小学", "初中", "高中", "全学段"];
-const TYPES = ["精品课", "系列课", "工作坊", "专题讲座"];
-const LEVELS = [
-  { value: "beginner", label: "入门级" },
-  { value: "intermediate", label: "进阶级" },
-  { value: "advanced", label: "高级" },
-  { value: "all", label: "全适用" },
-];
 
 type CourseForm = Omit<Course, "id" | "rating" | "ratingCount" | "isFeatured" | "isRecommended" | "enrollCount" | "lessonCount">;
 
@@ -118,7 +110,14 @@ export default function AdminCourseEditor({ allCourses, onSave }: AdminCourseEdi
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { getEnabledItems } = useDict();
   const isNew = !id || id === "new";
+
+  const SUBJECTS = getEnabledItems("SUBJECT").map(i => i.value);
+  const GRADES = getEnabledItems("GRADE").map(i => i.value);
+  const TYPES = getEnabledItems("COURSE_TYPE").map(i => i.value);
+  const LEVELS = getEnabledItems("LEVEL").map(i => ({ value: i.value, label: i.label }));
+  const TAG_OPTIONS = getEnabledItems("COURSE_TAG").map(i => i.value);
 
   const existing = isNew ? null : allCourses.find(c => c.id === id) ?? null;
 
@@ -305,8 +304,23 @@ export default function AdminCourseEditor({ allCourses, onSave }: AdminCourseEdi
                   </Badge>
                 ))}
               </div>
+              {TAG_OPTIONS.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pb-2 border-b border-dashed border-slate-200">
+                  {TAG_OPTIONS.filter(t => !form.tags.includes(t)).map(t => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => updateForm({ tags: [...form.tags, t] })}
+                      className="text-xs px-2 py-0.5 rounded-full border border-slate-200 text-slate-500 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                    >
+                      + {t}
+                    </button>
+                  ))}
+                  <span className="text-xs text-slate-300 self-center">来自字典</span>
+                </div>
+              )}
               <div className="flex gap-2">
-                <Input placeholder="添加标签后按回车" value={tagInput} onChange={e => setTagInput(e.target.value)}
+                <Input placeholder="自定义标签后按回车" value={tagInput} onChange={e => setTagInput(e.target.value)}
                   onKeyDown={e => {
                     if (e.key === "Enter" && tagInput.trim() && !form.tags.includes(tagInput.trim())) {
                       updateForm({ tags: [...form.tags, tagInput.trim()] });

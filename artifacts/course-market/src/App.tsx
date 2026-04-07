@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { LearningProvider } from "@/contexts/LearningContext";
+import { DictProvider } from "@/contexts/DictContext";
 import { Layout } from "@/components/layout/Layout";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import NotFound from "@/pages/not-found";
@@ -23,6 +24,7 @@ import AdminCoursesPage from "@/pages/admin/courses";
 import AdminSeriesPage from "@/pages/admin/series";
 import AdminUsersPage from "@/pages/admin/users";
 import AdminReportsPage from "@/pages/admin/reports";
+import AdminDictionaryPage from "@/pages/admin/dictionary";
 
 const queryClient = new QueryClient();
 
@@ -78,6 +80,7 @@ function Router() {
         <Route path="/admin/series" element={<AdminRoute><AdminSeriesPage /></AdminRoute>} />
         <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
         <Route path="/admin/reports" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
+        <Route path="/admin/dictionary" element={<AdminRoute><AdminDictionaryPage /></AdminRoute>} />
 
         <Route path="*" element={<Layout><NotFound /></Layout>} />
       </Routes>
@@ -90,10 +93,12 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
-          <LearningProvider>
-            <Router />
-            <Toaster />
-          </LearningProvider>
+          <DictProvider>
+            <LearningProvider>
+              <Router />
+              <Toaster />
+            </LearningProvider>
+          </DictProvider>
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
