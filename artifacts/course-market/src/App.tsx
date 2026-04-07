@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Layout } from "@/components/layout/Layout";
+import { AdminLayout } from "@/components/layout/AdminLayout";
 import NotFound from "@/pages/not-found";
 
 import LoginPage from "@/pages/login";
@@ -14,7 +15,12 @@ import SeriesListPage from "@/pages/series/index";
 import SeriesDetailPage from "@/pages/series/[id]";
 import MyLearningPage from "@/pages/my-learning";
 import ProfilePage from "@/pages/profile";
-import AdminPage from "@/pages/admin";
+
+import AdminOverviewPage from "@/pages/admin/overview";
+import AdminCoursesPage from "@/pages/admin/courses";
+import AdminSeriesPage from "@/pages/admin/series";
+import AdminUsersPage from "@/pages/admin/users";
+import AdminReportsPage from "@/pages/admin/reports";
 
 const queryClient = new QueryClient();
 
@@ -28,6 +34,18 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
   if (adminOnly && user.role !== "admin") return <Navigate to="/home" replace />;
 
   return <Layout>{children}</Layout>;
+}
+
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
+
+  if (!user) return <Navigate to="/login" replace />;
+
+  if (user.role !== "admin") return <Navigate to="/home" replace />;
+
+  return <AdminLayout>{children}</AdminLayout>;
 }
 
 function Router() {
@@ -49,7 +67,14 @@ function Router() {
         <Route path="/series/:id" element={<ProtectedRoute><SeriesDetailPage /></ProtectedRoute>} />
         <Route path="/my-learning" element={<ProtectedRoute><MyLearningPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-        <Route path="/admin" element={<ProtectedRoute adminOnly><AdminPage /></ProtectedRoute>} />
+
+        <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
+        <Route path="/admin/overview" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />
+        <Route path="/admin/courses" element={<AdminRoute><AdminCoursesPage /></AdminRoute>} />
+        <Route path="/admin/series" element={<AdminRoute><AdminSeriesPage /></AdminRoute>} />
+        <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+        <Route path="/admin/reports" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
+
         <Route path="*" element={<Layout><NotFound /></Layout>} />
       </Routes>
     </BrowserRouter>
