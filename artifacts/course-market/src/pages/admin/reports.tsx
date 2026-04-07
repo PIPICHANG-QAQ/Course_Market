@@ -1,5 +1,4 @@
 import { mockCourses } from "@/data/mockData";
-import { mockAdminUsers } from "@/data/adminUsers";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   ChartContainer,
@@ -57,40 +56,41 @@ const courseTypePieConfig: ChartConfig = Object.fromEntries(
   ])
 );
 
-const progressBarData = mockAdminUsers
-  .filter(u => u.coursesCompleted > 0)
-  .sort((a, b) => b.learningHours - a.learningHours)
-  .slice(0, 8)
-  .map(u => ({
-    name: u.name,
-    已完课数: u.coursesCompleted,
-    学习时长: u.learningHours,
+const courseLearningData = [...mockCourses]
+  .sort((a, b) => b.ratingCount - a.ratingCount)
+  .map(c => ({
+    name: c.title.length > 10 ? c.title.slice(0, 10) + "…" : c.title,
+    学习人次: c.ratingCount,
   }));
 
-const progressBarConfig: ChartConfig = {
-  已完课数: { label: "已完课数", color: "hsl(142, 71%, 45%)" },
-  学习时长: { label: "学习时长(h)", color: "hsl(38, 92%, 50%)" },
+const courseLearningConfig: ChartConfig = {
+  学习人次: { label: "学习人次", color: "hsl(142, 71%, 45%)" },
 };
 
+const totalRatingCount = mockCourses.reduce((a, c) => a + c.ratingCount, 0);
+const avgRating = (mockCourses.reduce((a, c) => a + c.rating, 0) / mockCourses.length).toFixed(2);
+const featuredCount = mockCourses.filter(c => c.isFeatured).length;
+const totalLessons = mockCourses.reduce((a, c) => a + c.lessonCount, 0);
+
 const summaryCards = [
-  { label: "课程总数", value: mockCourses.length.toString(), unit: "门", change: "14门可学习课程" },
+  { label: "课程总数", value: mockCourses.length.toString(), unit: "门", change: `${featuredCount} 门精选课` },
   {
-    label: "活跃用户数",
-    value: mockAdminUsers.filter(u => u.status === "active").length.toString(),
-    unit: "人",
-    change: `共 ${mockAdminUsers.length} 人注册`,
+    label: "总学习人次",
+    value: totalRatingCount.toLocaleString(),
+    unit: "次",
+    change: "来自全部课程",
   },
   {
     label: "平均评分",
-    value: (mockCourses.reduce((a, c) => a + c.rating, 0) / mockCourses.length).toFixed(2),
+    value: avgRating,
     unit: "分",
     change: "满分5.0",
   },
   {
-    label: "总评价人次",
-    value: mockCourses.reduce((a, c) => a + c.ratingCount, 0).toLocaleString(),
-    unit: "次",
-    change: "来自所有课程评价",
+    label: "总节数",
+    value: totalLessons.toString(),
+    unit: "节",
+    change: "全部课程课时",
   },
 ];
 
@@ -169,13 +169,13 @@ export default function AdminReportsPage() {
 
         <Card className="border-slate-200 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-slate-800">用户学习进度分布</CardTitle>
-            <CardDescription>各用户已完成课程数与学习时长 TOP 8（条形图）</CardDescription>
+            <CardTitle className="text-base font-semibold text-slate-800">各课程学习人次</CardTitle>
+            <CardDescription>按评价人数估算的各课程学习人次（条形图，数据来源：mockData）</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={progressBarConfig} className="h-[280px]">
+            <ChartContainer config={courseLearningConfig} className="h-[280px]">
               <BarChart
-                data={progressBarData}
+                data={courseLearningData}
                 layout="vertical"
                 margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
               >
@@ -186,13 +186,11 @@ export default function AdminReportsPage() {
                   dataKey="name"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fontSize: 11 }}
-                  width={56}
+                  tick={{ fontSize: 10 }}
+                  width={72}
                 />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="已完课数" fill="var(--color-已完课数)" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="学习时长" fill="var(--color-学习时长)" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="学习人次" fill="var(--color-学习人次)" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ChartContainer>
           </CardContent>
