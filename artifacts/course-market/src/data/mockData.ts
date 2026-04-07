@@ -63,8 +63,12 @@ export type Section = {
 
 export type Certificate = {
   enabled: boolean;
+  mode?: "template" | "custom";
   title: string;
   description: string;
+  issuer?: string;
+  sealText?: string;
+  customFile?: { filename: string; size: string; fileType: "image" | "pdf" };
 };
 
 export type Course = {

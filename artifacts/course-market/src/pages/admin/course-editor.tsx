@@ -16,7 +16,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, Upload, FileVideo,
-  FileText, GraduationCap, Award, X, Pencil, Check,
+  FileText, GraduationCap, Award, X, Pencil, Check, LayoutTemplate,
+  ImageIcon, CheckCircle2, Calendar,
 } from "lucide-react";
 
 
@@ -137,7 +138,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     courseType: "精品课", level: "beginner", tags: [], description: "",
     whatYouLearn: [""], requirements: [""], targetAudience: [""],
     duration: "", status: "draft",
-    sections: [], certificate: { enabled: false, title: "", description: "" },
+    sections: [], certificate: { enabled: false, mode: "template", title: "", description: "", issuer: "", sealText: "" },
     coverGradient: "bg-gradient-to-br from-blue-400 to-indigo-600", relatedCourseIds: [],
     attachments: [],
   });
@@ -146,8 +147,31 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
   const [editingLectureId, setEditingLectureId] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<string[]>(() => existing?.sections.map(s => s.id) ?? []);
   const [tagInput, setTagInput] = useState("");
+  const [customCertPreview, setCustomCertPreview] = useState<string | null>(null);
+  const customCertRef = useRef<HTMLInputElement>(null);
 
   const updateForm = (patch: Partial<CourseForm>) => setForm(prev => ({ ...prev, ...patch }));
+
+  const updateCert = (patch: Partial<typeof form.certificate>) =>
+    updateForm({ certificate: { ...form.certificate, ...patch } });
+
+  const handleCustomCertUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const sizeKB = f.size / 1024;
+    const sizeStr = sizeKB > 1024 ? `${(sizeKB / 1024).toFixed(1)}MB` : `${Math.round(sizeKB)}KB`;
+    const isPdf = f.type === "application/pdf";
+    const fileType: "image" | "pdf" = isPdf ? "pdf" : "image";
+    updateCert({ customFile: { filename: f.name, size: sizeStr, fileType } });
+    if (!isPdf) {
+      const reader = new FileReader();
+      reader.onload = ev => setCustomCertPreview(ev.target?.result as string);
+      reader.readAsDataURL(f);
+    } else {
+      setCustomCertPreview(null);
+    }
+    e.target.value = "";
+  };
 
   const totalLectures = form.sections.reduce((a, s) => a + s.lectures.length, 0);
 
@@ -525,35 +549,13 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="font-semibold text-base">结业证书设置</h2>
-                <p className="text-sm text-muted-foreground mt-1">学员完成全部课程内容后，可获得由平台颁发的电子证书。</p>
+                <p className="text-sm text-muted-foreground mt-1">学员完成全部课程内容后，可获得电子证书。可选填。</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">{form.certificate.enabled ? "已开启" : "已关闭"}</span>
-                <Switch checked={form.certificate.enabled} onCheckedChange={v => updateForm({ certificate: { ...form.certificate, enabled: v } })} />
+                <Switch checked={form.certificate.enabled} onCheckedChange={v => updateCert({ enabled: v })} />
               </div>
             </div>
-
-            {form.certificate.enabled && (
-              <div className="space-y-4 pt-2 border-t border-border/30">
-                <div className="space-y-2">
-                  <Label>证书标题</Label>
-                  <Input placeholder="如：项目式学习实践认证" value={form.certificate.title}
-                    onChange={e => updateForm({ certificate: { ...form.certificate, title: e.target.value } })} />
-                </div>
-                <div className="space-y-2">
-                  <Label>颁发说明</Label>
-                  <Textarea placeholder="如：完成本课程全部内容后颁发" rows={2} value={form.certificate.description}
-                    onChange={e => updateForm({ certificate: { ...form.certificate, description: e.target.value } })} />
-                </div>
-                <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-6 text-center space-y-2">
-                  <Award className="h-10 w-10 text-amber-500 mx-auto" />
-                  <div className="text-lg font-bold text-amber-800">结业证书预览</div>
-                  <div className="text-base font-semibold text-amber-700">{form.certificate.title || "证书名称"}</div>
-                  <div className="text-sm text-amber-600">这是颁发给学员的电子证书样式预览</div>
-                  <div className="text-xs text-amber-500 mt-2">{form.certificate.description || "颁发条件说明"}</div>
-                </div>
-              </div>
-            )}
 
             {!form.certificate.enabled && (
               <div className="text-center py-10 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
@@ -562,12 +564,197 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                 <p className="text-sm mt-1">开启后学员完成课程即可获得电子证书</p>
               </div>
             )}
+
+            {form.certificate.enabled && (
+              <div className="space-y-5 pt-2 border-t border-border/30">
+                {/* Mode selector */}
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => updateCert({ mode: "template" })}
+                    className={`flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-colors ${
+                      (form.certificate.mode ?? "template") === "template"
+                        ? "border-amber-400 bg-amber-50"
+                        : "border-border/50 hover:border-amber-200 hover:bg-amber-50/30"
+                    }`}
+                  >
+                    <LayoutTemplate className={`h-5 w-5 shrink-0 ${(form.certificate.mode ?? "template") === "template" ? "text-amber-600" : "text-muted-foreground"}`} />
+                    <div>
+                      <p className={`text-sm font-semibold ${(form.certificate.mode ?? "template") === "template" ? "text-amber-800" : "text-foreground"}`}>使用平台模板</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">配置字段，自动生成精美证书</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCert({ mode: "custom" })}
+                    className={`flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-colors ${
+                      form.certificate.mode === "custom"
+                        ? "border-blue-400 bg-blue-50"
+                        : "border-border/50 hover:border-blue-200 hover:bg-blue-50/30"
+                    }`}
+                  >
+                    <Upload className={`h-5 w-5 shrink-0 ${form.certificate.mode === "custom" ? "text-blue-600" : "text-muted-foreground"}`} />
+                    <div>
+                      <p className={`text-sm font-semibold ${form.certificate.mode === "custom" ? "text-blue-800" : "text-foreground"}`}>上传自定义证书</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">支持图片（JPG/PNG）或 PDF</p>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Template mode */}
+                {(form.certificate.mode ?? "template") === "template" && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label>证书标题 <span className="text-muted-foreground font-normal text-xs ml-1">（颁发给学员的证书名称）</span></Label>
+                        <Input placeholder="如：高中英语读写教学证书" value={form.certificate.title}
+                          onChange={e => updateCert({ title: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>颁发说明 <span className="text-muted-foreground font-normal text-xs ml-1">（颁发条件）</span></Label>
+                        <Input placeholder="如：完成本课程所有内容后颁发" value={form.certificate.description}
+                          onChange={e => updateCert({ description: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>颁发机构 <span className="text-muted-foreground font-normal text-xs ml-1">（选填）</span></Label>
+                        <Input placeholder="课程超市 · 教师专业发展平台" value={form.certificate.issuer ?? ""}
+                          onChange={e => updateCert({ issuer: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>认证文字 <span className="text-muted-foreground font-normal text-xs ml-1">（选填）</span></Label>
+                        <Input placeholder="官方认证" value={form.certificate.sealText ?? ""}
+                          onChange={e => updateCert({ sealText: e.target.value })} />
+                      </div>
+                    </div>
+
+                    {/* Live preview */}
+                    <div className="space-y-2">
+                      <Label className="text-xs text-muted-foreground">证书预览</Label>
+                      <div className="bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 border-2 border-double border-amber-300 rounded-xl p-5 text-center space-y-3 shadow-sm scale-[0.95] origin-top">
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-amber-300" />
+                          <GraduationCap className="h-5 w-5 text-amber-600" />
+                          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-300" />
+                        </div>
+                        <div>
+                          <p className="text-amber-600 text-[10px] font-medium tracking-widest">{form.certificate.issuer || "课程超市 · 教师专业发展平台"}</p>
+                          <p className="text-lg font-bold text-amber-900 tracking-wide">结 业 证 书</p>
+                        </div>
+                        <div className="w-12 h-0.5 bg-gradient-to-r from-amber-300 via-orange-400 to-amber-300 rounded-full mx-auto" />
+                        <div>
+                          <p className="text-slate-400 text-[10px]">兹证明</p>
+                          <p className="text-base font-bold text-slate-700">学员姓名</p>
+                          <p className="text-slate-400 text-[10px]">已成功完成以下课程的全部学习内容：</p>
+                        </div>
+                        <div className="bg-white/70 border border-amber-200 rounded-lg px-4 py-2">
+                          <p className="text-sm font-bold text-slate-700 truncate">{form.title || "课程名称"}</p>
+                          <p className="text-[10px] text-slate-400">{form.instructor || "讲师姓名"}</p>
+                        </div>
+                        <div className="bg-amber-100/60 rounded-lg px-4 py-2.5 space-y-1.5">
+                          <p className="text-xs font-semibold text-amber-800">{form.certificate.title || "证书名称"}</p>
+                          {form.certificate.description && (
+                            <p className="text-[10px] text-amber-700">{form.certificate.description}</p>
+                          )}
+                          <div className="flex justify-center gap-6 mt-1">
+                            {(form.whatYouLearn.filter(w => w.trim()).slice(0, 3)).map((w, i) => (
+                              <div key={i} className="flex flex-col items-center gap-0.5">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                                <span className="text-[9px] text-slate-500 max-w-[60px] text-center leading-tight">{w}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-amber-200">
+                          <div className="text-center">
+                            <div className="w-14 h-px bg-slate-300 mb-1 mx-auto" />
+                            <p className="text-[9px] text-slate-400">学员签名</p>
+                          </div>
+                          <div className="flex flex-col items-center">
+                            <Award className="h-6 w-6 text-amber-500" />
+                            <p className="text-[9px] font-medium text-amber-700">{form.certificate.sealText || "官方认证"}</p>
+                          </div>
+                          <div className="text-center">
+                            <div className="w-14 h-px bg-slate-300 mb-1 mx-auto" />
+                            <p className="text-[9px] text-slate-400 flex items-center gap-0.5"><Calendar className="h-2.5 w-2.5" />颁发日期</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Custom upload mode */}
+                {form.certificate.mode === "custom" && (
+                  <div className="space-y-4">
+                    <input
+                      ref={customCertRef}
+                      type="file"
+                      accept="image/*,application/pdf"
+                      className="hidden"
+                      onChange={handleCustomCertUpload}
+                    />
+                    {!form.certificate.customFile ? (
+                      <button
+                        type="button"
+                        onClick={() => customCertRef.current?.click()}
+                        className="w-full border-2 border-dashed border-blue-200 rounded-xl py-12 flex flex-col items-center gap-3 text-muted-foreground hover:border-blue-400 hover:bg-blue-50/30 transition-colors"
+                      >
+                        <Upload className="h-10 w-10 text-blue-300" />
+                        <div className="text-center">
+                          <p className="font-medium text-slate-600">点击或拖拽上传证书文件</p>
+                          <p className="text-sm text-slate-400 mt-1">支持 JPG、PNG 图片或 PDF 文档</p>
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-xl p-4">
+                          {form.certificate.customFile.fileType === "image"
+                            ? <ImageIcon className="h-6 w-6 text-blue-500 shrink-0" />
+                            : <FileText className="h-6 w-6 text-blue-500 shrink-0" />
+                          }
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-blue-800 truncate">{form.certificate.customFile.filename}</p>
+                            <p className="text-xs text-blue-500">{form.certificate.customFile.size} · {form.certificate.customFile.fileType === "pdf" ? "PDF 文档" : "图片"}</p>
+                          </div>
+                          <Button
+                            type="button" variant="ghost" size="sm"
+                            className="text-muted-foreground shrink-0"
+                            onClick={() => { updateCert({ customFile: undefined }); setCustomCertPreview(null); }}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        {form.certificate.customFile.fileType === "image" && customCertPreview && (
+                          <div className="rounded-xl overflow-hidden border border-border/50 shadow-sm">
+                            <img src={customCertPreview} alt="证书预览" className="w-full object-contain max-h-[400px]" />
+                          </div>
+                        )}
+                        {form.certificate.customFile.fileType === "pdf" && (
+                          <div className="bg-slate-50 border border-border/50 rounded-xl p-8 text-center space-y-2">
+                            <FileText className="h-12 w-12 text-slate-300 mx-auto" />
+                            <p className="text-sm text-slate-500">PDF 证书已上传</p>
+                            <p className="text-xs text-slate-400">{form.certificate.customFile.filename}</p>
+                          </div>
+                        )}
+                        <Button
+                          type="button" variant="outline" size="sm"
+                          className="gap-2"
+                          onClick={() => customCertRef.current?.click()}
+                        >
+                          <Upload className="h-3.5 w-3.5" />重新上传
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </TabsContent>
       </Tabs>
 
       <div className="flex justify-end gap-3 pb-8">
-        <Button variant="outline" asChild><Link to="/admin/courses">取消</Link></Button>
+        <Button variant="outline" asChild><Link to={basePath}>取消</Link></Button>
         <Button onClick={handleSave} size="lg">保存课程</Button>
       </div>
     </div>
