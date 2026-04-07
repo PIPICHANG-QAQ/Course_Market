@@ -53,6 +53,9 @@ export default function AdminHomepagePage() {
   const [editTitle, setEditTitle] = useState("");
   const [editCount, setEditCount] = useState<number>(4);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>(config.recommendedCourseIds);
+  const [selectedSeriesIds, setSelectedSeriesIds] = useState<string[]>(config.hotSeriesIds);
+  const [seriesSearch, setSeriesSearch] = useState("");
+  const [seriesSubjectFilter, setSeriesSubjectFilter] = useState("全部");
   const [heroForm, setHeroForm] = useState<HeroConfig>(config.hero);
   const [courseSearch, setCourseSearch] = useState("");
   const [courseSubjectFilter, setCourseSubjectFilter] = useState("全部");
@@ -61,6 +64,15 @@ export default function AdminHomepagePage() {
   const availableCatalogItems = SECTION_CATALOG.filter(item => !activeSectionIds.has(item.id));
 
   const availableSubjects = ["全部", ...Array.from(new Set(mockCourses.filter(c => c.status === "published").map(c => c.subject)))];
+  const seriesSubjects = ["全部", ...Array.from(new Set(mockSeries.map(s => s.subject)))];
+  const unselectedSeries = mockSeries.filter(s =>
+    !selectedSeriesIds.includes(s.id) &&
+    (seriesSubjectFilter === "全部" || s.subject === seriesSubjectFilter) &&
+    (seriesSearch === "" || s.title.includes(seriesSearch))
+  );
+  const selectedSeriesList = selectedSeriesIds
+    .map(id => mockSeries.find(s => s.id === id))
+    .filter(Boolean) as typeof mockSeries;
 
   const unselectedCourses = mockCourses.filter(c =>
     c.status === "published" &&
@@ -171,6 +183,32 @@ export default function AdminHomepagePage() {
     toast({ title: "保存成功", description: `已配置 ${selectedCourseIds.length} 门推荐课程` });
   };
 
+  const addSeries = (id: string) => {
+    if (selectedSeriesIds.length >= 6) return;
+    setSelectedSeriesIds(prev => [...prev, id]);
+  };
+  const removeSeries = (id: string) => setSelectedSeriesIds(prev => prev.filter(x => x !== id));
+  const moveSeriesUp = (idx: number) => {
+    if (idx === 0) return;
+    setSelectedSeriesIds(prev => {
+      const arr = [...prev];
+      [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+      return arr;
+    });
+  };
+  const moveSeriesDown = (idx: number) => {
+    setSelectedSeriesIds(prev => {
+      if (idx >= prev.length - 1) return prev;
+      const arr = [...prev];
+      [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+      return arr;
+    });
+  };
+  const saveSeries = () => {
+    setHotSeriesIds(selectedSeriesIds);
+    toast({ title: "保存成功", description: `已配置 ${selectedSeriesIds.length} 个热门专题` });
+  };
+
   const saveHero = () => {
     updateHero(heroForm);
     toast({ title: "保存成功", description: "横幅配置已更新" });
@@ -205,6 +243,9 @@ export default function AdminHomepagePage() {
           </TabsTrigger>
           <TabsTrigger value="courses" className="gap-2">
             <Award className="h-3.5 w-3.5" />推荐课程
+          </TabsTrigger>
+          <TabsTrigger value="series" className="gap-2">
+            <Layers className="h-3.5 w-3.5" />热门专题
           </TabsTrigger>
           <TabsTrigger value="hero" className="gap-2">
             <Eye className="h-3.5 w-3.5" />横幅配置
@@ -431,10 +472,15 @@ export default function AdminHomepagePage() {
                           </div>
                         )}
 
-                        {/* Tip for recommended_courses */}
+                        {/* Tip for recommended_courses / hot_series */}
                         {section.id === "recommended_courses" && (
                           <p className="text-xs text-blue-600 bg-blue-100/60 px-3 py-2 rounded-lg">
                             推荐课程的具体内容在「推荐课程」标签页中配置
+                          </p>
+                        )}
+                        {section.id === "hot_series" && (
+                          <p className="text-xs text-indigo-600 bg-indigo-50 px-3 py-2 rounded-lg">
+                            专题的具体内容在「热门专题」标签页中配置
                           </p>
                         )}
 
@@ -631,7 +677,150 @@ export default function AdminHomepagePage() {
           </div>
         </TabsContent>
 
-        {/* ─── Tab 3: 横幅配置 ─── */}
+        {/* ─── Tab 3: 热门专题 ─── */}
+        <TabsContent value="series" className="mt-6">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            {/* Left: available series */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-indigo-500" />全部专题
+                </CardTitle>
+                <CardDescription>点击「+ 添加」将专题加入展示列表（最多 6 个）</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {/* Search + filter */}
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      className="pl-8 h-8 text-sm"
+                      placeholder="搜索专题名称…"
+                      value={seriesSearch}
+                      onChange={e => setSeriesSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex gap-1 flex-wrap">
+                    {seriesSubjects.map(sub => (
+                      <button
+                        key={sub}
+                        onClick={() => setSeriesSubjectFilter(sub)}
+                        className={cn(
+                          "text-xs px-2 py-1 rounded border transition-colors",
+                          seriesSubjectFilter === sub
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600"
+                        )}
+                      >
+                        {sub}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Series list */}
+                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                  {unselectedSeries.length === 0 ? (
+                    <div className="text-center py-8 text-slate-400 text-sm">
+                      {mockSeries.length === selectedSeriesIds.length ? "所有专题均已添加" : "无匹配结果"}
+                    </div>
+                  ) : unselectedSeries.map(s => (
+                    <div key={s.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 transition-colors">
+                      <div className={cn("w-10 h-10 rounded-lg shrink-0", s.coverGradient)} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-slate-800 truncate">{s.title}</p>
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <span className="text-xs text-slate-400">{s.courseCount} 门课 · {s.totalDuration}</span>
+                          <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-indigo-600 border-indigo-200 bg-indigo-50">
+                            {s.subject}
+                          </Badge>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs gap-1 shrink-0 border-indigo-300 text-indigo-600 hover:bg-indigo-50"
+                        disabled={selectedSeriesIds.length >= 6}
+                        onClick={() => addSeries(s.id)}
+                      >
+                        <Plus className="h-3 w-3" />添加
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Right: selected series */}
+            <div className="space-y-4">
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Star className="h-4 w-4 text-amber-500" />
+                        已选专题
+                        <Badge className="ml-1 text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-100">
+                          {selectedSeriesIds.length} / 6
+                        </Badge>
+                      </CardTitle>
+                      <CardDescription className="mt-1">用箭头调整在首页的展示顺序</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {selectedSeriesList.length === 0 ? (
+                    <div className="text-center py-10 text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-lg">
+                      暂未选择任何专题，从左侧添加
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedSeriesList.map((s, idx) => (
+                        <div key={s.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-indigo-100 bg-indigo-50/40">
+                          <span className="text-sm font-bold text-indigo-400 w-5 text-center">{idx + 1}</span>
+                          <div className={cn("w-8 h-8 rounded-md shrink-0", s.coverGradient)} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-800 truncate">{s.title}</p>
+                            <p className="text-xs text-slate-400">{s.courseCount} 门 · {s.subject}</p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => moveSeriesUp(idx)}
+                              disabled={idx === 0}
+                              className="p-1 rounded hover:bg-indigo-100 text-slate-400 hover:text-indigo-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                            >
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => moveSeriesDown(idx)}
+                              disabled={idx === selectedSeriesList.length - 1}
+                              className="p-1 rounded hover:bg-indigo-100 text-slate-400 hover:text-indigo-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                            >
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => removeSeries(s.id)}
+                              className="p-1 rounded hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Button onClick={saveSeries} className="w-full gap-2 bg-indigo-600 hover:bg-indigo-700">
+                <Save className="h-4 w-4" />
+                保存热门专题配置
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ─── Tab 4: 横幅配置 ─── */}
         <TabsContent value="hero" className="mt-6">
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <Card>
