@@ -40,13 +40,13 @@ export default function AdminOverviewPage() {
       trend: "共 " + mockSeries.reduce((a, s) => a + s.courseCount, 0) + " 门课程",
     },
     {
-      title: "本月学习人次",
-      value: "8,392",
+      title: "累计学习人次",
+      value: mockCourses.reduce((a, c) => a + c.ratingCount, 0).toLocaleString(),
       desc: "次",
       icon: Activity,
       color: "text-orange-500",
       bg: "bg-orange-50",
-      trend: "+12.5% 较上月",
+      trend: "来自全部 " + mockCourses.length + " 门课程",
     },
   ];
 

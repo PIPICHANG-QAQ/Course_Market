@@ -48,6 +48,7 @@ export default function AdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
+  const [roleToggleTarget, setRoleToggleTarget] = useState<AdminUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<UserForm>(defaultForm);
@@ -120,12 +121,14 @@ export default function AdminUsersPage() {
     toast({ title: u.status === "active" ? "账号已停用" : "账号已启用" });
   };
 
-  const toggleRole = (u: AdminUser) => {
-    const newRole = u.role === "admin" ? "teacher" : "admin";
+  const confirmRoleToggle = () => {
+    if (!roleToggleTarget) return;
+    const newRole = roleToggleTarget.role === "admin" ? "teacher" : "admin";
     setUsers(prev => prev.map(user =>
-      user.id === u.id ? { ...user, role: newRole } : user
+      user.id === roleToggleTarget.id ? { ...user, role: newRole } : user
     ));
-    toast({ title: `已将 ${u.name} 设为${newRole === "admin" ? "管理员" : "教师"}` });
+    toast({ title: `已将 ${roleToggleTarget.name} 设为${newRole === "admin" ? "管理员" : "教师"}` });
+    setRoleToggleTarget(null);
   };
 
   const activeCount = users.filter(u => u.status === "active").length;
@@ -221,7 +224,7 @@ export default function AdminUsersPage() {
                     <Badge
                       variant={u.role === "admin" ? "default" : "secondary"}
                       className="text-xs cursor-pointer"
-                      onClick={() => toggleRole(u)}
+                      onClick={() => setRoleToggleTarget(u)}
                     >
                       {u.role === "admin" ? (
                         <><ShieldCheck className="h-3 w-3 mr-1" />管理员</>
@@ -354,6 +357,23 @@ export default function AdminUsersPage() {
             <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               确认删除
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!roleToggleTarget} onOpenChange={open => !open && setRoleToggleTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认切换角色？</AlertDialogTitle>
+            <AlertDialogDescription>
+              即将将「{roleToggleTarget?.name}」的角色从
+              {roleToggleTarget?.role === "admin" ? "管理员切换为教师" : "教师切换为管理员"}，
+              请确认此操作。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmRoleToggle}>确认切换</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
