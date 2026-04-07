@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "课程超市平台"
+version = "1.0.0"
+id = "artifacts/course-market"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19248
+
+[services.development]
+run = "pnpm --filter @workspace/course-market run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/course-market", "run", "build" ]
+publicDir = "artifacts/course-market/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19248"
+BASE_PATH = "/"
