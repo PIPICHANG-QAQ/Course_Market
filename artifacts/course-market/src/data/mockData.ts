@@ -257,6 +257,32 @@ export const mockSeries = [
     tags: ["AI融合", "创新教学"],
     courseIds: ["c6", "c10"],
     objectives: ["熟练使用5种以上教学AI工具", "构建个人专属的AI Prompt库", "利用AI实现差异化教学策略"]
+  },
+  {
+    id: "s4",
+    title: "深度学习理论与课堂实践",
+    description: "基于深度学习理论构建高阶课堂，帮助教师设计能激活学生思维的教学活动。",
+    coverGradient: "bg-gradient-to-tr from-amber-500 to-orange-700",
+    courseCount: 4,
+    totalDuration: "28h",
+    targetGrade: "初中/高中",
+    subject: "综合",
+    tags: ["深度学习", "思维可视化", "核心素养"],
+    courseIds: ["c5", "c7", "c9", "c12"],
+    objectives: ["理解深度学习的核心概念", "掌握高阶思维培育策略", "设计能促进深度学习的课堂活动", "运用思维可视化工具提升教学效果"]
+  },
+  {
+    id: "s5",
+    title: "跨学科主题学习设计",
+    description: "系统学习跨学科教学设计方法，从理论框架到真实案例，帮助教师打破学科边界，培育学生综合素养。",
+    coverGradient: "bg-gradient-to-tr from-teal-500 to-cyan-700",
+    courseCount: 3,
+    totalDuration: "15.5h",
+    targetGrade: "小学/初中",
+    subject: "综合",
+    tags: ["跨学科", "项目式学习", "核心素养"],
+    courseIds: ["c4", "c9", "c13"],
+    objectives: ["理解跨学科教学的价值与挑战", "掌握主题式学习的设计框架", "学会整合不同学科的知识与方法", "开发至少一个完整的跨学科主题单元"]
   }
 ];
 

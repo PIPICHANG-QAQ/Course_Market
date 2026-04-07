@@ -12,6 +12,7 @@ const filterOptions = {
   gradeLevel: ["小学", "初中", "高中", "全学段"],
   subject: ["语文", "数学", "英语", "科学", "历史", "信息技术", "道德与法治", "美术", "综合"],
   courseType: ["精品课", "系列课", "专题讲座", "工作坊"],
+  tags: ["新课标", "项目式学习", "AI融合", "深度学习", "差异化教学", "跨学科", "核心素养", "思维可视化", "创新教学"],
 };
 
 export default function CourseListPage() {
@@ -23,6 +24,7 @@ export default function CourseListPage() {
     gradeLevel: queryParams.get("grade") ? [queryParams.get("grade")!] : [],
     subject: queryParams.get("subject") ? [queryParams.get("subject")!] : [],
     courseType: [],
+    tags: [],
   });
 
   const toggleFilter = (category: string, value: string) => {
@@ -37,7 +39,7 @@ export default function CourseListPage() {
   };
 
   const clearFilters = () => {
-    setFilters({ gradeLevel: [], subject: [], courseType: [] });
+    setFilters({ gradeLevel: [], subject: [], courseType: [], tags: [] });
     setSearchQuery("");
   };
 
@@ -56,6 +58,9 @@ export default function CourseListPage() {
         return false;
       }
       if (filters.courseType.length > 0 && !filters.courseType.includes(course.courseType)) {
+        return false;
+      }
+      if (filters.tags.length > 0 && !filters.tags.some(tag => course.tags.includes(tag))) {
         return false;
       }
       
@@ -85,6 +90,7 @@ export default function CourseListPage() {
             "学段": { key: "gradeLevel", options: filterOptions.gradeLevel },
             "学科": { key: "subject", options: filterOptions.subject },
             "类型": { key: "courseType", options: filterOptions.courseType },
+            "标签": { key: "tags", options: filterOptions.tags },
           }).map(([label, { key, options }]) => (
             <div key={key} className="space-y-3">
               <h3 className="text-sm font-medium text-foreground">{label}</h3>
