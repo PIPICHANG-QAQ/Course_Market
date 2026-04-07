@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Monitor, Award, Layers, Compass, ChevronUp, ChevronDown, Plus, X,
   Search, Save, RotateCcw, Eye, GripVertical, BookOpen, Star, Play,
-  BarChart2, Sparkles, Trash2
+  BarChart2, Sparkles, Trash2, Pencil, Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +49,9 @@ export default function AdminHomepagePage() {
     [...config.sections].sort((a, b) => a.order - b.order)
   );
   const [showAddPanel, setShowAddPanel] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCount, setEditCount] = useState<number>(4);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>(config.recommendedCourseIds);
   const [heroForm, setHeroForm] = useState<HeroConfig>(config.hero);
   const [courseSearch, setCourseSearch] = useState("");
@@ -135,6 +138,28 @@ export default function AdminHomepagePage() {
     [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
     setSelectedCourseIds(next);
   };
+
+  const startEdit = (section: SectionConfig) => {
+    if (editingId === section.id) {
+      setEditingId(null);
+      return;
+    }
+    setEditingId(section.id);
+    setEditTitle(section.customTitle ?? "");
+    setEditCount(section.settings?.count ?? 4);
+  };
+
+  const applyEdit = (id: string) => {
+    setSections(prev => prev.map(s => s.id === id ? {
+      ...s,
+      customTitle: editTitle.trim() || undefined,
+      settings: { ...s.settings, count: editCount },
+    } : s));
+    setEditingId(null);
+    toast({ title: "区块已更新", description: "记得保存排列以使配置生效" });
+  };
+
+  const cancelEdit = () => setEditingId(null);
 
   const saveSections = () => {
     updateSections(sections);
@@ -259,7 +284,7 @@ export default function AdminHomepagePage() {
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex-1">区块名称</span>
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-16 text-center">显示</span>
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">排序</span>
-                  <div className="w-8"></div>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-16 text-center">操作</span>
                 </div>
 
                 {/* Fixed: 继续学习 */}
@@ -276,7 +301,7 @@ export default function AdminHomepagePage() {
                     <Badge className="bg-slate-100 text-slate-500 border-0 text-xs">固定</Badge>
                   </div>
                   <div className="w-20"></div>
-                  <div className="w-8"></div>
+                  <div className="w-16"></div>
                 </div>
 
                 {sections.length === 0 && (
@@ -287,60 +312,143 @@ export default function AdminHomepagePage() {
                 )}
 
                 {sections.map((section, idx) => (
-                  <div
-                    key={section.id}
-                    className={cn(
-                      "px-4 py-3 flex items-center gap-3 transition-colors",
-                      section.enabled ? "bg-white hover:bg-slate-50/50" : "bg-slate-50/30"
-                    )}
-                  >
-                    <div className="w-8 flex items-center justify-center">
-                      <div className={cn("w-2 h-2 rounded-full", section.enabled ? "bg-emerald-400" : "bg-slate-300")}></div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-1">
-                      {SECTION_ICON_MAP[section.id]}
-                      <span className={cn("text-sm font-medium", section.enabled ? "text-slate-800" : "text-slate-400")}>
-                        {section.label}
-                      </span>
-                      {!section.enabled && (
-                        <Badge variant="outline" className="text-xs text-slate-400 border-slate-200">已隐藏</Badge>
+                  <div key={section.id}>
+                    {/* Row */}
+                    <div
+                      className={cn(
+                        "px-4 py-3 flex items-center gap-3 transition-colors",
+                        section.enabled ? "bg-white hover:bg-slate-50/30" : "bg-slate-50/30",
+                        editingId === section.id && "bg-slate-50/60"
                       )}
+                    >
+                      <div className="w-8 flex items-center justify-center">
+                        <div className={cn("w-2 h-2 rounded-full", section.enabled ? "bg-emerald-400" : "bg-slate-300")}></div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        {SECTION_ICON_MAP[section.id]}
+                        <div className="min-w-0">
+                          <span className={cn("text-sm font-medium", section.enabled ? "text-slate-800" : "text-slate-400")}>
+                            {section.customTitle || section.label}
+                          </span>
+                          {section.customTitle && (
+                            <span className="ml-1.5 text-xs text-slate-400">（默认: {section.label}）</span>
+                          )}
+                          {section.id === "latest_courses" && section.settings?.count && (
+                            <span className="ml-1.5 text-xs text-purple-500">· 显示 {section.settings.count} 门</span>
+                          )}
+                        </div>
+                        {!section.enabled && (
+                          <Badge variant="outline" className="shrink-0 text-xs text-slate-400 border-slate-200">已隐藏</Badge>
+                        )}
+                      </div>
+                      <div className="w-16 flex justify-center">
+                        <Switch
+                          checked={section.enabled}
+                          onCheckedChange={() => toggleSection(section.id)}
+                          className="data-[state=checked]:bg-blue-500 scale-90"
+                        />
+                      </div>
+                      <div className="w-20 flex items-center justify-center gap-0.5">
+                        <Button
+                          variant="ghost" size="icon"
+                          className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                          onClick={() => moveSectionUp(idx)}
+                          disabled={idx === 0}
+                        >
+                          <ChevronUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost" size="icon"
+                          className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                          onClick={() => moveSectionDown(idx)}
+                          disabled={idx === sections.length - 1}
+                        >
+                          <ChevronDown className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <div className="w-16 flex items-center justify-center gap-0.5">
+                        <Button
+                          variant="ghost" size="icon"
+                          className={cn(
+                            "h-7 w-7",
+                            editingId === section.id
+                              ? "text-blue-500 bg-blue-50 hover:bg-blue-100"
+                              : "text-slate-400 hover:text-blue-500 hover:bg-blue-50"
+                          )}
+                          onClick={() => startEdit(section)}
+                          title="编辑区块"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost" size="icon"
+                          className="h-7 w-7 text-red-300 hover:text-red-500 hover:bg-red-50"
+                          onClick={() => deleteSection(section.id)}
+                          title="删除区块"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="w-16 flex justify-center">
-                      <Switch
-                        checked={section.enabled}
-                        onCheckedChange={() => toggleSection(section.id)}
-                        className="data-[state=checked]:bg-blue-500 scale-90"
-                      />
-                    </div>
-                    <div className="w-20 flex items-center justify-center gap-0.5">
-                      <Button
-                        variant="ghost" size="icon"
-                        className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                        onClick={() => moveSectionUp(idx)}
-                        disabled={idx === 0}
-                      >
-                        <ChevronUp className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost" size="icon"
-                        className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                        onClick={() => moveSectionDown(idx)}
-                        disabled={idx === sections.length - 1}
-                      >
-                        <ChevronDown className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <div className="w-8 flex items-center justify-center">
-                      <Button
-                        variant="ghost" size="icon"
-                        className="h-7 w-7 text-red-300 hover:text-red-500 hover:bg-red-50"
-                        onClick={() => deleteSection(section.id)}
-                        title="删除区块"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+
+                    {/* Inline edit panel */}
+                    {editingId === section.id && (
+                      <div className="border-t border-blue-100 bg-blue-50/40 px-4 py-4 space-y-3">
+                        <p className="text-xs font-semibold text-blue-700 mb-2">编辑「{section.label}」区块</p>
+
+                        {/* Custom title — all sections */}
+                        <div className="space-y-1">
+                          <Label className="text-xs text-slate-600">区块标题</Label>
+                          <Input
+                            value={editTitle}
+                            onChange={e => setEditTitle(e.target.value)}
+                            placeholder={`默认: ${section.label}`}
+                            className="h-8 text-sm bg-white"
+                          />
+                          <p className="text-xs text-slate-400">留空则使用默认标题「{section.label}」</p>
+                        </div>
+
+                        {/* Count setting — latest_courses only */}
+                        {section.id === "latest_courses" && (
+                          <div className="space-y-1.5">
+                            <Label className="text-xs text-slate-600">显示数量</Label>
+                            <div className="flex gap-2">
+                              {[4, 6, 8].map(n => (
+                                <button
+                                  key={n}
+                                  onClick={() => setEditCount(n)}
+                                  className={cn(
+                                    "px-4 py-1.5 rounded-lg border text-sm font-medium transition-colors",
+                                    editCount === n
+                                      ? "bg-blue-500 text-white border-blue-500"
+                                      : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
+                                  )}
+                                >
+                                  {n} 门
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Tip for recommended_courses */}
+                        {section.id === "recommended_courses" && (
+                          <p className="text-xs text-blue-600 bg-blue-100/60 px-3 py-2 rounded-lg">
+                            推荐课程的具体内容在「推荐课程」标签页中配置
+                          </p>
+                        )}
+
+                        {/* Apply / Cancel */}
+                        <div className="flex gap-2 pt-1">
+                          <Button size="sm" className="gap-1.5 h-7 text-xs" onClick={() => applyEdit(section.id)}>
+                            <Check className="h-3.5 w-3.5" />应用
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={cancelEdit}>
+                            取消
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -17,12 +17,18 @@ export type SectionId =
   | "stats_bar"
   | "latest_courses";
 
+export type SectionSettings = {
+  count?: number;
+};
+
 export type SectionConfig = {
   id: SectionId;
   label: string;
   icon: string;
   enabled: boolean;
   order: number;
+  customTitle?: string;
+  settings?: SectionSettings;
 };
 
 export type SectionCatalogItem = {

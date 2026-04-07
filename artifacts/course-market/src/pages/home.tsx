@@ -1,6 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { mockCourses, mockSeries, mockLearningRecords } from "@/data/mockData";
-import { useHomepage } from "@/contexts/HomepageContext";
+import { useHomepage, SectionConfig } from "@/contexts/HomepageContext";
 import { CourseCard } from "@/components/cards/CourseCard";
 import { SeriesCard } from "@/components/cards/SeriesCard";
 import { Link } from "react-router-dom";
@@ -42,14 +42,15 @@ export default function HomePage() {
 
   const { hero } = config;
 
-  const renderSection = (id: string) => {
+  const renderSection = (section: SectionConfig) => {
+    const { id, customTitle, settings } = section;
     switch (id) {
       case "recommended_courses":
         return recommendedCourses.length > 0 ? (
           <section key="recommended_courses">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                <Award className="h-6 w-6 text-amber-500" /> 推荐课程
+                <Award className="h-6 w-6 text-amber-500" /> {customTitle || "推荐课程"}
               </h2>
               <Link to="/courses" className="text-sm font-medium text-primary hover:underline flex items-center">
                 探索更多课程 <ArrowRight className="ml-1 h-4 w-4" />
@@ -67,7 +68,7 @@ export default function HomePage() {
         return (
           <section key="subject_grid" className="bg-muted/30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-12 border-y border-border/50">
             <div className="container mx-auto max-w-7xl">
-              <h2 className="text-2xl font-bold tracking-tight text-foreground mb-8 text-center">按学科探索</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground mb-8 text-center">{customTitle || "按学科探索"}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-4">
                 {["语文", "数学", "英语", "科学", "历史", "信息技术", "道德与法治", "美术"].map((subject) => (
                   <Link key={subject} to={`/courses?subject=${subject}`} className="group flex flex-col items-center justify-center p-4 rounded-2xl bg-card border border-border/50 shadow-sm hover:shadow-md hover:border-primary/50 transition-all text-center">
@@ -87,7 +88,7 @@ export default function HomePage() {
           <section key="hot_series">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                <Layers className="h-6 w-6 text-indigo-500" /> 热门专题
+                <Layers className="h-6 w-6 text-indigo-500" /> {customTitle || "热门专题"}
               </h2>
               <Link to="/series" className="text-sm font-medium text-primary hover:underline flex items-center">
                 查看全部专题 <ArrowRight className="ml-1 h-4 w-4" />
@@ -119,7 +120,7 @@ export default function HomePage() {
           <section key="stats_bar" className="bg-muted/20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-10 border-y border-border/40">
             <div className="container mx-auto max-w-4xl">
               <h2 className="text-xl font-bold tracking-tight text-foreground mb-6 text-center flex items-center justify-center gap-2">
-                <BarChart2 className="h-5 w-5 text-emerald-500" /> 平台数据
+                <BarChart2 className="h-5 w-5 text-emerald-500" /> {customTitle || "平台数据"}
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {stats.map((stat, i) => (
@@ -136,21 +137,23 @@ export default function HomePage() {
       }
 
       case "latest_courses": {
+        const count = settings?.count ?? 4;
         const latestCourses = [...mockCourses]
           .filter(c => c.status === "published")
-          .slice(-4)
+          .slice(-count)
           .reverse();
+        const cols = count <= 4 ? "lg:grid-cols-4" : count <= 6 ? "lg:grid-cols-3" : "lg:grid-cols-4";
         return latestCourses.length > 0 ? (
           <section key="latest_courses">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                <Sparkles className="h-6 w-6 text-purple-500" /> 最新上架
+                <Sparkles className="h-6 w-6 text-purple-500" /> {customTitle || "最新上架"}
               </h2>
               <Link to="/courses" className="text-sm font-medium text-primary hover:underline flex items-center">
                 查看全部课程 <ArrowRight className="ml-1 h-4 w-4" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${cols} gap-6`}>
               {latestCourses.map((course) => (
                 <CourseCard key={course.id} course={course} />
               ))}
@@ -235,7 +238,7 @@ export default function HomePage() {
           </section>
         )}
 
-        {sortedSections.filter(s => s.enabled).map(s => renderSection(s.id))}
+        {sortedSections.filter(s => s.enabled).map(s => renderSection(s))}
       </div>
     </div>
   );
