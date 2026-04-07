@@ -1,16 +1,15 @@
-import { useParams } from "wouter";
+import { useParams, Link } from "react-router-dom";
 import { mockSeries, mockCourses, mockLearningRecords } from "@/data/mockData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Play, CheckCircle2, Circle, Clock, BookOpen, Layers } from "lucide-react";
-import { Link } from "wouter";
+import { Play, CheckCircle2, Clock, BookOpen, Layers } from "lucide-react";
 
 export default function SeriesDetailPage() {
   const { id } = useParams<{ id: string }>();
   const series = mockSeries.find(s => s.id === id);
-  
+
   if (!series) return <div className="p-20 text-center text-xl">专题未找到</div>;
 
   const seriesCourses = series.courseIds.map(cid => mockCourses.find(c => c.id === cid)!).filter(Boolean);
@@ -44,7 +43,7 @@ export default function SeriesDetailPage() {
           <div className="grid sm:grid-cols-2 gap-4">
             {series.objectives.map((obj, i) => (
               <div key={i} className="flex items-start gap-3 bg-muted/40 p-4 rounded-xl">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-xs shrink-0">{i+1}</span>
+                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-xs shrink-0">{i + 1}</span>
                 <span className="text-foreground leading-relaxed">{obj}</span>
               </div>
             ))}
@@ -54,19 +53,19 @@ export default function SeriesDetailPage() {
         <h2 className="text-2xl font-bold mb-8 text-foreground flex items-center gap-2">
           <Layers className="text-primary w-6 h-6" /> 学习路径
         </h2>
-        
+
         <div className="space-y-6 relative before:absolute before:inset-0 before:ml-[23px] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-border before:to-border/20">
           {seriesCourses.map((course, idx) => {
             const record = mockLearningRecords.find(r => r.courseId === course.id);
             const isCompleted = record?.progress === 100;
             const inProgress = record && record.progress > 0 && record.progress < 100;
-            
+
             return (
               <div key={course.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
                 <div className="flex items-center justify-center w-12 h-12 rounded-full border-4 border-background bg-muted shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10 shadow-sm relative">
                   {isCompleted ? <CheckCircle2 className="w-6 h-6 text-emerald-500" /> : <span className="text-muted-foreground font-bold">{idx + 1}</span>}
                 </div>
-                
+
                 <div className="w-[calc(100%-4rem)] md:w-[calc(50%-3rem)] p-4 rounded-2xl border border-border/50 bg-card shadow-sm hover:shadow-md transition-shadow">
                   <div className="flex items-center justify-between mb-2">
                     <Badge variant="outline" className="font-normal text-xs">{course.courseType}</Badge>
@@ -74,7 +73,7 @@ export default function SeriesDetailPage() {
                   </div>
                   <h3 className="font-bold text-lg mb-2 text-foreground">{course.title}</h3>
                   <p className="text-sm text-muted-foreground line-clamp-2 mb-4">{course.description}</p>
-                  
+
                   {record ? (
                     <div className="space-y-2 mb-4">
                       <div className="flex justify-between text-xs text-muted-foreground">
@@ -83,9 +82,9 @@ export default function SeriesDetailPage() {
                       <Progress value={record.progress} className="h-1.5" />
                     </div>
                   ) : null}
-                  
+
                   <Button asChild variant={inProgress ? "default" : "outline"} className="w-full h-9 text-sm">
-                    <Link href={`/courses/${course.id}`}>
+                    <Link to={`/courses/${course.id}`}>
                       {inProgress ? "继续学习" : isCompleted ? "重新复习" : "开始学习"}
                     </Link>
                   </Button>

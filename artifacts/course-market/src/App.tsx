@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -18,61 +18,41 @@ import AdminPage from "@/pages/admin";
 
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ component: Component, adminOnly = false }: { component: React.ComponentType, adminOnly?: boolean }) {
+function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { user, isLoading } = useAuth();
-  
+
   if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
-  
-  if (!user) return <Redirect to="/login" />;
-  
-  if (adminOnly && user.role !== "admin") return <Redirect to="/home" />;
-  
-  return (
-    <Layout>
-      <Component />
-    </Layout>
-  );
+
+  if (!user) return <Navigate to="/login" replace />;
+
+  if (adminOnly && user.role !== "admin") return <Navigate to="/home" replace />;
+
+  return <Layout>{children}</Layout>;
 }
 
 function Router() {
   const { user, isLoading } = useAuth();
-  
+
   if (isLoading) return null;
 
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
   return (
-    <Switch>
-      <Route path="/">
-        {user ? <Redirect to="/home" /> : <Redirect to="/login" />}
-      </Route>
-      <Route path="/login" component={LoginPage} />
-      <Route path="/home">
-        <ProtectedRoute component={HomePage} />
-      </Route>
-      <Route path="/courses">
-        <ProtectedRoute component={CourseListPage} />
-      </Route>
-      <Route path="/courses/:id">
-        <ProtectedRoute component={CourseDetailPage} />
-      </Route>
-      <Route path="/series">
-        <ProtectedRoute component={SeriesListPage} />
-      </Route>
-      <Route path="/series/:id">
-        <ProtectedRoute component={SeriesDetailPage} />
-      </Route>
-      <Route path="/my-learning">
-        <ProtectedRoute component={MyLearningPage} />
-      </Route>
-      <Route path="/profile">
-        <ProtectedRoute component={ProfilePage} />
-      </Route>
-      <Route path="/admin">
-        <ProtectedRoute component={AdminPage} adminOnly />
-      </Route>
-      <Route>
-        <Layout><NotFound /></Layout>
-      </Route>
-    </Switch>
+    <BrowserRouter basename={base}>
+      <Routes>
+        <Route path="/" element={user ? <Navigate to="/home" replace /> : <Navigate to="/login" replace />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+        <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
+        <Route path="/courses/:id" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
+        <Route path="/series" element={<ProtectedRoute><SeriesListPage /></ProtectedRoute>} />
+        <Route path="/series/:id" element={<ProtectedRoute><SeriesDetailPage /></ProtectedRoute>} />
+        <Route path="/my-learning" element={<ProtectedRoute><MyLearningPage /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/admin" element={<ProtectedRoute adminOnly><AdminPage /></ProtectedRoute>} />
+        <Route path="*" element={<Layout><NotFound /></Layout>} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
@@ -81,9 +61,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
+          <Router />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>

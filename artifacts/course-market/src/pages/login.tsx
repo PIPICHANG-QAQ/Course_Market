@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useLocation } from "wouter";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import { BookOpen } from "lucide-react";
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const [, setLocation] = useLocation();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -22,7 +22,7 @@ export default function LoginPage() {
     const success = await login(email, password);
     setLoading(false);
     if (success) {
-      setLocation("/home");
+      navigate("/home");
     } else {
       setError("邮箱或密码错误，请重试");
     }
@@ -52,10 +52,10 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4" data-testid="form-login">
             <div className="space-y-2">
               <Label htmlFor="email">邮箱</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                placeholder="请输入邮箱" 
+              <Input
+                id="email"
+                type="email"
+                placeholder="请输入邮箱"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 data-testid="input-email"
@@ -64,10 +64,10 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">密码</Label>
-              <Input 
-                id="password" 
-                type="password" 
-                placeholder="请输入密码" 
+              <Input
+                id="password"
+                type="password"
+                placeholder="请输入密码"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 data-testid="input-password"

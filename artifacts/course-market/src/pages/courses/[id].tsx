@@ -1,11 +1,10 @@
-import { useParams, Link } from "wouter";
+import { useParams, Link } from "react-router-dom";
 import { mockCourses, mockLearningRecords } from "@/data/mockData";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Play, Star, Clock, BookOpen, Heart, Layers, GraduationCap, PackageOpen, LayoutTemplate } from "lucide-react";
 import { LessonList } from "@/components/LessonList";
@@ -15,15 +14,15 @@ import { CourseCard } from "@/components/cards/CourseCard";
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  
+
   const course = mockCourses.find(c => c.id === id);
   const record = mockLearningRecords.find(r => r.courseId === id);
-  
+
   if (!course) {
     return (
       <div className="container mx-auto py-20 text-center">
         <h2 className="text-2xl font-bold mb-4">课程未找到</h2>
-        <Button asChild><Link href="/courses">返回课程列表</Link></Button>
+        <Button asChild><Link to="/courses">返回课程列表</Link></Button>
       </div>
     );
   }
@@ -32,10 +31,8 @@ export default function CourseDetailPage() {
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
-      {/* Main Content (Left) */}
       <div className="w-full lg:w-[65%] space-y-8 min-w-0">
-        
-        {/* Header */}
+
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2 mb-2">
             <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20 border-none">{course.subject}</Badge>
@@ -51,7 +48,6 @@ export default function CourseDetailPage() {
           </div>
         </div>
 
-        {/* Video Player Placeholder */}
         <div className={`w-full aspect-video rounded-xl overflow-hidden relative shadow-lg ${course.coverGradient} flex flex-col items-center justify-center text-white group cursor-pointer`}>
           <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors"></div>
           <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center relative z-10 group-hover:scale-110 transition-transform">
@@ -68,9 +64,8 @@ export default function CourseDetailPage() {
             <TabsTrigger value="catalog" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-6 text-base font-medium">课程目录</TabsTrigger>
             <TabsTrigger value="guide" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-6 text-base font-medium">教学应用</TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="assets" className="mt-0">
-            {/* HERO SECTION: Capability Package */}
             <div className="bg-primary/5 border border-primary/10 rounded-xl p-6 sm:p-8">
               <div className="flex items-center gap-3 mb-6">
                 <div className="bg-primary/10 p-2 rounded-lg">
@@ -107,14 +102,13 @@ export default function CourseDetailPage() {
               <h4>1. 理论认知 (观看视频)</h4>
               <p>在开始设计您的课堂之前，请先完整观看课程视频，重点理解核心概念与实施框架。您可以在观看过程中结合配套的<strong>《学习笔记导图》</strong>进行记录。</p>
               <h4>2. 资源本地化 (修改配套资料)</h4>
-              <p>下载能力包中的<strong>教案模板</strong>和<strong>PPT课件</strong>。这些资料经过精心设计，留有充分的空白供您结合本班学生的实际情况进行修改和补充。特别注意修改其中的"驱动性问题"或"情境创设"部分，使其更贴近您学生的真实生活。</p>
+              <p>下载能力包中的<strong>教案模板</strong>和<strong>PPT课件</strong>。这些资料经过精心设计，留有充分的空白供您结合本班学生的实际情况进行修改和补充。</p>
               <h4>3. 教学实施与评价 (使用评价工具)</h4>
               <p>在课堂上实施时，请利用能力包提供的<strong>《学生探究手册》</strong>引导学生活动，并在课程结束时使用配套的<strong>《表现评价量表》</strong>对学生进行多维度的形成性评价。</p>
             </div>
           </TabsContent>
         </Tabs>
 
-        {/* Related Courses */}
         {relatedCourses.length > 0 && (
           <div className="pt-8 border-t border-border/50 mt-8">
             <h3 className="text-xl font-bold text-foreground mb-6">相关推荐</h3>
@@ -127,17 +121,15 @@ export default function CourseDetailPage() {
         )}
       </div>
 
-      {/* Sidebar (Right) */}
       <div className="w-full lg:w-[35%] shrink-0">
         <div className="sticky top-24 space-y-6">
-          {/* Main Action Card */}
           <Card className="overflow-hidden border-border/50 shadow-md">
             <div className={`h-32 ${course.coverGradient}`}></div>
             <CardContent className="p-6 -mt-8 relative bg-card pt-8">
               <div className="absolute top-0 right-6 -translate-y-1/2 w-16 h-16 bg-card rounded-full flex items-center justify-center border-4 border-card shadow-sm">
                 <GraduationCap className="h-8 w-8 text-primary" />
               </div>
-              
+
               <div className="flex items-center gap-1 mb-6 text-sm font-medium">
                 <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
                 <span className="text-lg">{course.rating}</span>
@@ -185,7 +177,6 @@ export default function CourseDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Instructor Bio Card */}
           <Card className="border-border/50">
             <CardContent className="p-6">
               <h3 className="font-semibold mb-4 text-foreground">授课讲师</h3>
@@ -203,8 +194,7 @@ export default function CourseDetailPage() {
               </div>
             </CardContent>
           </Card>
-          
-          {/* Tags */}
+
           <Card className="border-border/50">
             <CardContent className="p-6">
               <h3 className="font-semibold mb-4 text-foreground">课程标签</h3>
@@ -217,7 +207,6 @@ export default function CourseDetailPage() {
               </div>
             </CardContent>
           </Card>
-
         </div>
       </div>
     </div>

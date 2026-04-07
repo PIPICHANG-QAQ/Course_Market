@@ -4,10 +4,9 @@ import { CourseCard } from "@/components/cards/CourseCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Search, SlidersHorizontal, X } from "lucide-react";
-import { useLocation } from "wouter";
+import { Search, SlidersHorizontal } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
-// Filter configuration
 const filterOptions = {
   gradeLevel: ["小学", "初中", "高中", "全学段"],
   subject: ["语文", "数学", "英语", "科学", "历史", "信息技术", "道德与法治", "美术", "综合"],
@@ -16,13 +15,12 @@ const filterOptions = {
 };
 
 export default function CourseListPage() {
-  const [searchParams] = useLocation();
-  const queryParams = new URLSearchParams(window.location.search);
-  
-  const [searchQuery, setSearchQuery] = useState(queryParams.get("q") || "");
+  const [searchParams] = useSearchParams();
+
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const [filters, setFilters] = useState<Record<string, string[]>>({
-    gradeLevel: queryParams.get("grade") ? [queryParams.get("grade")!] : [],
-    subject: queryParams.get("subject") ? [queryParams.get("subject")!] : [],
+    gradeLevel: searchParams.get("grade") ? [searchParams.get("grade")!] : [],
+    subject: searchParams.get("subject") ? [searchParams.get("subject")!] : [],
     courseType: [],
     tags: [],
   });
@@ -45,12 +43,9 @@ export default function CourseListPage() {
 
   const filteredCourses = useMemo(() => {
     return mockCourses.filter(course => {
-      // Search
       if (searchQuery && !course.title.toLowerCase().includes(searchQuery.toLowerCase()) && !course.instructor.toLowerCase().includes(searchQuery.toLowerCase())) {
         return false;
       }
-      
-      // Filters
       if (filters.gradeLevel.length > 0 && !filters.gradeLevel.includes(course.gradeLevel)) {
         return false;
       }
@@ -63,7 +58,6 @@ export default function CourseListPage() {
       if (filters.tags.length > 0 && !filters.tags.some(tag => course.tags.includes(tag))) {
         return false;
       }
-      
       return true;
     });
   }, [searchQuery, filters]);
@@ -72,7 +66,6 @@ export default function CourseListPage() {
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row gap-8">
-      {/* Sidebar Filters */}
       <div className="w-full md:w-64 shrink-0 space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold flex items-center gap-2">
@@ -84,7 +77,7 @@ export default function CourseListPage() {
             </Button>
           )}
         </div>
-        
+
         <div className="space-y-6">
           {Object.entries({
             "学段": { key: "gradeLevel", options: filterOptions.gradeLevel },
@@ -96,7 +89,7 @@ export default function CourseListPage() {
               <h3 className="text-sm font-medium text-foreground">{label}</h3>
               <div className="flex flex-wrap gap-2">
                 {options.map(option => (
-                  <Badge 
+                  <Badge
                     key={option}
                     variant={filters[key].includes(option) ? "default" : "outline"}
                     className={`cursor-pointer transition-colors ${filters[key].includes(option) ? '' : 'hover:bg-muted font-normal'}`}
@@ -111,14 +104,13 @@ export default function CourseListPage() {
         </div>
       </div>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div className="relative w-full sm:max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              type="text" 
-              placeholder="搜索课程名称或讲师..." 
+            <Input
+              type="text"
+              placeholder="搜索课程名称或讲师..."
               className="pl-9 bg-card"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

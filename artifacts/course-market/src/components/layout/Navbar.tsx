@@ -1,5 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation } from "react-router-dom";
 import { BookOpen, LogOut, User, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 
 export function Navbar() {
   const { user, logout } = useAuth();
-  const [location] = useLocation();
+  const location = useLocation();
 
   if (!user) return null;
 
@@ -22,16 +22,16 @@ export function Navbar() {
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         <div className="flex items-center gap-8">
-          <Link href="/home" className="flex items-center gap-2 font-bold text-xl text-primary">
+          <Link to="/home" className="flex items-center gap-2 font-bold text-xl text-primary">
             <BookOpen className="h-6 w-6" />
             <span>课程超市</span>
           </Link>
           <nav className="hidden md:flex items-center gap-6">
             {navLinks.map((link) => (
-              <Link 
-                key={link.href} 
-                href={link.href}
-                className={`text-sm font-medium transition-colors hover:text-primary ${location.startsWith(link.href) ? "text-primary" : "text-muted-foreground"}`}
+              <Link
+                key={link.href}
+                to={link.href}
+                className={`text-sm font-medium transition-colors hover:text-primary ${location.pathname.startsWith(link.href) ? "text-primary" : "text-muted-foreground"}`}
               >
                 {link.label}
               </Link>
@@ -57,14 +57,14 @@ export function Navbar() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/profile" className="w-full flex items-center cursor-pointer">
+                <Link to="/profile" className="w-full flex items-center cursor-pointer">
                   <User className="mr-2 h-4 w-4" />
                   <span>个人中心</span>
                 </Link>
               </DropdownMenuItem>
               {user.role === "admin" && (
                 <DropdownMenuItem asChild>
-                  <Link href="/admin" className="w-full flex items-center cursor-pointer">
+                  <Link to="/admin" className="w-full flex items-center cursor-pointer">
                     <LayoutDashboard className="mr-2 h-4 w-4" />
                     <span>管理后台</span>
                   </Link>
