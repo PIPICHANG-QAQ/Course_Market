@@ -131,6 +131,7 @@ export default function AdminCourseEditor({ allCourses, onSave }: AdminCourseEdi
     sections: JSON.parse(JSON.stringify(existing.sections)),
     certificate: { ...existing.certificate },
     coverGradient: existing.coverGradient, relatedCourseIds: [...existing.relatedCourseIds],
+    attachments: [...existing.attachments],
   } : {
     title: "", instructor: "", instructorTitle: "", instructorBio: "", subject: "数学", gradeLevel: "小学",
     courseType: "精品课", level: "beginner", tags: [], description: "",
@@ -138,6 +139,7 @@ export default function AdminCourseEditor({ allCourses, onSave }: AdminCourseEdi
     duration: "", status: "draft",
     sections: [], certificate: { enabled: false, title: "", description: "" },
     coverGradient: "bg-gradient-to-br from-blue-400 to-indigo-600", relatedCourseIds: [],
+    attachments: [],
   });
 
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);

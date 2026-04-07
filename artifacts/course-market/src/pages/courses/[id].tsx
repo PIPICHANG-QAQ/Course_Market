@@ -12,14 +12,116 @@ import {
 import {
   Play, Star, Clock, BookOpen, Heart, GraduationCap, Award, Check,
   CheckCircle2, Lock, Users, ChevronLeft, FileText, Download, Target,
-  Layers,
+  Layers, Sparkles, LayoutTemplate, ClipboardList, FolderOpen,
 } from "lucide-react";
+import type { AttachmentCategory, CourseAttachment } from "@/data/mockData";
 import { CourseCard } from "@/components/cards/CourseCard";
 import { useToast } from "@/hooks/use-toast";
 
 const levelLabels: Record<string, string> = {
   beginner: "入门级", intermediate: "进阶级", advanced: "高级", all: "全适用",
 };
+
+const CATEGORY_META: Record<AttachmentCategory, {
+  label: string;
+  icon: React.ElementType;
+  iconBg: string;
+  iconColor: string;
+  badgeClass: string;
+}> = {
+  template: {
+    label: "模板",
+    icon: FileText,
+    iconBg: "bg-blue-50",
+    iconColor: "text-blue-600",
+    badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  ppt: {
+    label: "PPT",
+    icon: LayoutTemplate,
+    iconBg: "bg-orange-50",
+    iconColor: "text-orange-600",
+    badgeClass: "bg-orange-50 text-orange-700 border-orange-200",
+  },
+  prompt: {
+    label: "提示词",
+    icon: Sparkles,
+    iconBg: "bg-purple-50",
+    iconColor: "text-purple-600",
+    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
+  },
+  worksheet: {
+    label: "练习表",
+    icon: ClipboardList,
+    iconBg: "bg-emerald-50",
+    iconColor: "text-emerald-600",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  reference: {
+    label: "参考资料",
+    icon: FolderOpen,
+    iconBg: "bg-slate-100",
+    iconColor: "text-slate-600",
+    badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+  },
+};
+
+function AttachmentRow({
+  attachment,
+  enrolled,
+  onDownload,
+}: {
+  attachment: CourseAttachment;
+  enrolled: boolean;
+  onDownload: (name: string) => void;
+}) {
+  const meta = CATEGORY_META[attachment.category];
+  const Icon = meta.icon;
+  const canDownload = enrolled || !attachment.requiresEnrollment;
+
+  return (
+    <div className="flex items-center gap-4 p-4 rounded-xl border border-border/50 bg-card hover:bg-muted/20 transition-colors group">
+      <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${meta.iconBg}`}>
+        <Icon className={`h-5 w-5 ${meta.iconColor}`} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-medium text-sm text-foreground">{attachment.name}</span>
+          <Badge variant="outline" className={`text-xs px-1.5 py-0 font-normal ${meta.badgeClass}`}>
+            {meta.label}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{attachment.description}</p>
+        <p className="text-xs text-muted-foreground/60 mt-1 font-mono">
+          {attachment.filename} · {attachment.size}
+        </p>
+      </div>
+      <div className="shrink-0">
+        {canDownload ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 text-xs h-8 border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/60"
+            onClick={() => onDownload(attachment.name)}
+          >
+            <Download className="h-3.5 w-3.5" />
+            下载
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 text-xs h-8 border-border text-muted-foreground cursor-not-allowed opacity-60"
+            disabled
+          >
+            <Lock className="h-3.5 w-3.5" />
+            报名后可下载
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -219,11 +321,19 @@ export default function CourseDetailPage() {
 
             <Tabs defaultValue="overview" className="w-full">
               <TabsList className="w-full justify-start border-b border-border/50 rounded-none bg-transparent h-auto p-0 mb-6">
-                {["overview", "curriculum", "instructor"].map((t, i) => (
+                {(["overview", "curriculum", "instructor"] as const).map((t, i) => (
                   <TabsTrigger key={t} value={t} className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-5 text-sm font-medium">
                     {["课程概述", "大纲目录", "讲师简介"][i]}
                   </TabsTrigger>
                 ))}
+                {course.attachments.length > 0 && (
+                  <TabsTrigger value="attachments" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-5 text-sm font-medium">
+                    课程资料
+                    <span className="ml-1.5 text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-normal">
+                      {course.attachments.length}
+                    </span>
+                  </TabsTrigger>
+                )}
               </TabsList>
 
               <TabsContent value="overview" className="mt-0 space-y-6">
@@ -332,6 +442,50 @@ export default function CourseDetailPage() {
                   </div>
                 </div>
               </TabsContent>
+
+              {course.attachments.length > 0 && (
+                <TabsContent value="attachments" className="mt-0">
+                  <div className="bg-card border border-border/50 rounded-xl p-5 space-y-4">
+                    <div className="flex items-center gap-2">
+                      <Download className="h-5 w-5 text-primary" />
+                      <h3 className="font-bold text-base">课程资料</h3>
+                      <span className="text-xs text-muted-foreground ml-auto">
+                        共 {course.attachments.length} 个文件
+                      </span>
+                    </div>
+
+                    {!enrolled && (
+                      <div className="flex items-center justify-between gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <Lock className="h-4 w-4 text-blue-500 shrink-0" />
+                          <p className="text-sm text-blue-700">
+                            报名后即可下载全部 <span className="font-semibold">{course.attachments.filter(a => a.requiresEnrollment).length}</span> 个课程资料
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white text-xs h-8"
+                          onClick={handleEnroll}
+                        >
+                          <GraduationCap className="h-3.5 w-3.5 mr-1" />
+                          立即报名
+                        </Button>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      {course.attachments.map(attachment => (
+                        <AttachmentRow
+                          key={attachment.id}
+                          attachment={attachment}
+                          enrolled={enrolled}
+                          onDownload={(name) => toast({ title: `文件下载中，请稍候`, description: name })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </TabsContent>
+              )}
             </Tabs>
 
             {relatedCourses.length > 0 && (

@@ -24,6 +24,18 @@ export type CourseMaterial = {
   type: string;
 };
 
+export type AttachmentCategory = "template" | "ppt" | "prompt" | "worksheet" | "reference";
+
+export type CourseAttachment = {
+  id: string;
+  name: string;
+  description: string;
+  category: AttachmentCategory;
+  filename: string;
+  size: string;
+  requiresEnrollment: boolean;
+};
+
 export type Lecture = {
   id: string;
   title: string;
@@ -73,6 +85,7 @@ export type Course = {
   status: "published" | "draft" | "archived";
   sections: Section[];
   certificate: Certificate;
+  attachments: CourseAttachment[];
   relatedCourseIds: string[];
 };
 
@@ -146,6 +159,13 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "项目式学习实践认证", description: "完成本课程全部内容后颁发" },
+    attachments: [
+      { id: "a1-1", name: "项目式学习单元设计模板", description: "包含驱动性问题、学习目标、评价规划的完整设计框架，可直接填写使用", category: "template", filename: "PBL_单元设计模板.docx", size: "1.8 MB", requiresEnrollment: true },
+      { id: "a1-2", name: "课程配套PPT合集", description: "全课程12讲次对应PPT，含教学设计图解与案例分析", category: "ppt", filename: "PBL数学教学_全套PPT.pptx", size: "24.6 MB", requiresEnrollment: true },
+      { id: "a1-3", name: "AI备课提示词模板", description: "使用ChatGPT/文心一言辅助设计PBL课程的高质量Prompt合集", category: "prompt", filename: "PBL备课Prompt模板集.txt", size: "0.2 MB", requiresEnrollment: true },
+      { id: "a1-4", name: "学生项目评价量表", description: "适用于小学数学项目的多维度评价工具，含自评、互评与教师评三个版本", category: "worksheet", filename: "项目评价量表_三版本.pdf", size: "0.9 MB", requiresEnrollment: true },
+      { id: "a1-5", name: "课程参考文献目录", description: "本课程引用的核心文献与推荐延伸阅读书单", category: "reference", filename: "参考文献与书单.pdf", size: "0.3 MB", requiresEnrollment: false },
+    ],
     relatedCourseIds: ["c4", "c8"],
   },
   {
@@ -191,6 +211,12 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "整本书阅读教学设计证书", description: "完成所有章节学习后颁发" },
+    attachments: [
+      { id: "a2-1", name: "整本书阅读教学设计模板", description: "三段式教学法（导读课/推进课/汇报课）完整教案模板，含填写说明", category: "template", filename: "整本书阅读_教案模板.docx", size: "2.3 MB", requiresEnrollment: true },
+      { id: "a2-2", name: "阅读任务单系列", description: "8套不同名著适用的学生阅读任务单，可直接印发", category: "worksheet", filename: "阅读任务单_8套合集.pdf", size: "3.1 MB", requiresEnrollment: true },
+      { id: "a2-3", name: "AI生成阅读问题提示词", description: "输入书目即可自动生成分层阅读问题的Prompt模板", category: "prompt", filename: "阅读问题生成Prompt.txt", size: "0.1 MB", requiresEnrollment: true },
+      { id: "a2-4", name: "推荐书目与资源汇总", description: "初中阶段经典名著推荐清单及配套阅读资源链接", category: "reference", filename: "初中整本书推荐书目.pdf", size: "0.5 MB", requiresEnrollment: false },
+    ],
     relatedCourseIds: ["c12"],
   },
   {
@@ -236,6 +262,13 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "高中英语读写教学证书", description: "完成本课程所有内容后颁发" },
+    attachments: [
+      { id: "a3-1", name: "读写结合课型教案模板", description: "覆盖阅读输入→语言内化→写作输出三环节的标准教案框架", category: "template", filename: "读写结合教案模板.docx", size: "1.5 MB", requiresEnrollment: true },
+      { id: "a3-2", name: "课程全套PPT课件", description: "24讲次完整PPT，含语篇范例、任务设计图示与板书提示", category: "ppt", filename: "高中英语读写_全套课件.pptx", size: "31.2 MB", requiresEnrollment: true },
+      { id: "a3-3", name: "写作任务设计提示词", description: "用于AI辅助生成不同话题、不同难度写作任务的Prompt模板集", category: "prompt", filename: "写作任务设计Prompt库.txt", size: "0.2 MB", requiresEnrollment: true },
+      { id: "a3-4", name: "写作评价量表（学生版）", description: "英语议论文/说明文写作分项评分量表，适合师生共同使用", category: "worksheet", filename: "英语写作评价量表.pdf", size: "0.7 MB", requiresEnrollment: true },
+      { id: "a3-5", name: "推荐语篇与素材包", description: "精选30篇适合高中读写教学的英语语篇，含体裁、话题标注", category: "reference", filename: "推荐语篇素材包.pdf", size: "2.8 MB", requiresEnrollment: false },
+    ],
     relatedCourseIds: ["c11"],
   },
   {
@@ -281,6 +314,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: false, title: "", description: "" },
+    attachments: [],
     relatedCourseIds: ["c1"],
   },
   {
@@ -318,6 +352,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "历史议题式教学认证", description: "完成全部课程后颁发" },
+    attachments: [],
     relatedCourseIds: [],
   },
   {
@@ -363,6 +398,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "AI教学融合应用证书", description: "完成课程并通过测验后颁发" },
+    attachments: [],
     relatedCourseIds: [],
   },
   {
@@ -400,6 +436,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "高中数学思维可视化证书", description: "完成全部内容后颁发" },
+    attachments: [],
     relatedCourseIds: ["c1"],
   },
   {
@@ -437,6 +474,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: false, title: "", description: "" },
+    attachments: [],
     relatedCourseIds: ["c1"],
   },
   {
@@ -474,6 +512,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "跨学科主题学习设计证书", description: "完成全部模块后颁发" },
+    attachments: [],
     relatedCourseIds: ["c4", "c13"],
   },
   {
@@ -511,6 +550,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "差异化教学实践证书", description: "完成全部章节后颁发" },
+    attachments: [],
     relatedCourseIds: ["c6"],
   },
   {
@@ -548,6 +588,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: false, title: "", description: "" },
+    attachments: [],
     relatedCourseIds: ["c3"],
   },
   {
@@ -585,6 +626,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "高中语文整本书阅读证书", description: "完成全部章节后颁发" },
+    attachments: [],
     relatedCourseIds: ["c2"],
   },
   {
@@ -622,6 +664,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: false, title: "", description: "" },
+    attachments: [],
     relatedCourseIds: ["c4", "c9"],
   },
   {
@@ -667,6 +710,7 @@ export const mockCourses: Course[] = [
       },
     ],
     certificate: { enabled: true, title: "核心素养单元设计专业认证", description: "完成全部学习并通过结业测验后颁发" },
+    attachments: [],
     relatedCourseIds: ["c1", "c9"],
   },
 ];
