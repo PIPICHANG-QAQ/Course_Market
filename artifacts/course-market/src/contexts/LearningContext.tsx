@@ -52,9 +52,21 @@ export function LearningProvider({ children }: { children: ReactNode }) {
   };
 
   const toggleFavorite = (courseId: string) => {
-    setRecords(prev => prev.map(r =>
-      r.courseId === courseId ? { ...r, isFavorited: !r.isFavorited } : r
-    ));
+    setRecords(prev => {
+      const exists = prev.find(r => r.courseId === courseId);
+      if (exists) {
+        return prev.map(r =>
+          r.courseId === courseId ? { ...r, isFavorited: !r.isFavorited } : r
+        );
+      }
+      return [...prev, {
+        courseId,
+        progress: 0,
+        isCompleted: false,
+        isFavorited: true,
+        completedLectureIds: [],
+      }];
+    });
   };
 
   const completeLecture = (courseId: string, lectureId: string, totalLectures: number) => {

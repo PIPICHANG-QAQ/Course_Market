@@ -4,41 +4,93 @@ import { Progress } from "@/components/ui/progress";
 import { Star, Clock, BookOpen, Heart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Course } from "@/data/mockData";
-import { Button } from "@/components/ui/button";
+import { useLearning } from "@/contexts/LearningContext";
+import { cn } from "@/lib/utils";
 
 interface CourseCardProps {
   course: Course;
   progress?: number;
-  isFavorited?: boolean;
   compact?: boolean;
 }
 
-export function CourseCard({ course, progress, isFavorited, compact = false }: CourseCardProps) {
+export function CourseCard({ course, progress, compact = false }: CourseCardProps) {
+  const { records, toggleFavorite } = useLearning();
+  const isFavorited = records.find(r => r.courseId === course.id)?.isFavorited ?? false;
+
+  const handleFavorite = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleFavorite(course.id);
+  };
+
   return (
     <Link to={`/courses/${course.id}`} className="block h-full group">
       <Card className="h-full overflow-hidden transition-all hover:shadow-md hover:-translate-y-1 flex flex-col cursor-pointer border-border/50">
-        <div className={`w-full relative ${compact ? 'h-32' : 'h-40'} ${course.coverGradient} p-4 flex flex-col justify-end`}>
+
+        {/* Cover image area */}
+        <div className={cn(
+          "w-full relative flex flex-col justify-between",
+          compact ? "h-32" : "h-40",
+          course.coverGradient,
+          "p-3"
+        )}>
+          {/* Top-left: 编辑推荐 badge */}
           {course.isFeatured && (
-            <Badge className="absolute top-3 left-3 bg-white/20 hover:bg-white/30 text-white border-none backdrop-blur-sm shadow-none">编辑推荐</Badge>
+            <div>
+              <Badge className="bg-white/20 hover:bg-white/30 text-white border-none backdrop-blur-sm shadow-none text-xs">
+                编辑推荐
+              </Badge>
+            </div>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute top-2 right-2 text-white hover:bg-white/20 h-8 w-8 rounded-full"
-            onClick={(e) => {
-              e.preventDefault();
-            }}
-          >
-            <Heart className={`h-4 w-4 ${isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
-          </Button>
-          <div className="flex gap-2">
-            <Badge variant="secondary" className="bg-background/90 text-foreground border-none text-xs backdrop-blur-md">{course.subject}</Badge>
-            <Badge variant="secondary" className="bg-background/90 text-foreground border-none text-xs backdrop-blur-md">{course.gradeLevel}</Badge>
+
+          {/* Spacer when no badge */}
+          {!course.isFeatured && <div />}
+
+          {/* Bottom row: tags on the left, heart on the right */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex gap-1.5 flex-wrap">
+              <Badge
+                variant="secondary"
+                className="bg-background/90 text-foreground border-none text-xs backdrop-blur-md px-2 py-0.5"
+              >
+                {course.subject}
+              </Badge>
+              <Badge
+                variant="secondary"
+                className="bg-background/90 text-foreground border-none text-xs backdrop-blur-md px-2 py-0.5"
+              >
+                {course.gradeLevel}
+              </Badge>
+            </div>
+
+            <button
+              onClick={handleFavorite}
+              aria-label={isFavorited ? "取消收藏" : "收藏课程"}
+              className={cn(
+                "flex items-center justify-center h-8 w-8 rounded-full shrink-0 transition-all duration-200",
+                isFavorited
+                  ? "bg-rose-500/20 backdrop-blur-sm"
+                  : "bg-black/20 backdrop-blur-sm hover:bg-black/30"
+              )}
+            >
+              <Heart
+                className={cn(
+                  "h-4 w-4 transition-all duration-200",
+                  isFavorited
+                    ? "fill-rose-500 text-rose-500 scale-110"
+                    : "text-white"
+                )}
+              />
+            </button>
           </div>
         </div>
 
-        <CardHeader className={`p-4 pb-2 ${compact ? 'space-y-1' : 'space-y-2'}`}>
-          <h3 className={`font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors ${compact ? 'text-sm' : 'text-base'}`}>
+        {/* Course info */}
+        <CardHeader className={cn("p-4 pb-2", compact ? "space-y-1" : "space-y-2")}>
+          <h3 className={cn(
+            "font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors",
+            compact ? "text-sm" : "text-base"
+          )}>
             {course.title}
           </h3>
           <p className="text-sm text-muted-foreground flex items-center gap-1.5">
