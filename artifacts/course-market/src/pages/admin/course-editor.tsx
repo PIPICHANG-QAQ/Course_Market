@@ -104,9 +104,9 @@ function MaterialUploader({ materials, onChange }: { materials: CourseMaterial[]
   );
 }
 
-type AdminCourseEditorProps = { allCourses: Course[]; onSave: (course: Course) => void };
+type AdminCourseEditorProps = { allCourses: Course[]; onSave: (course: Course) => void; basePath?: string };
 
-export default function AdminCourseEditor({ allCourses, onSave }: AdminCourseEditorProps) {
+export default function AdminCourseEditor({ allCourses, onSave, basePath = "/admin/courses" }: AdminCourseEditorProps) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -220,14 +220,14 @@ export default function AdminCourseEditor({ allCourses, onSave }: AdminCourseEdi
     } as Course;
     onSave(course);
     toast({ title: isNew ? "课程已创建" : "课程已保存" });
-    navigate("/admin/courses");
+    navigate(basePath);
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/admin/courses"><ArrowLeft className="h-4 w-4 mr-1" />返回课程列表</Link>
+          <Link to={basePath}><ArrowLeft className="h-4 w-4 mr-1" />返回课程列表</Link>
         </Button>
         <div className="flex-1">
           <h1 className="text-2xl font-bold text-foreground">{isNew ? "新建课程" : "编辑课程"}</h1>

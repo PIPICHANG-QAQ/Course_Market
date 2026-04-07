@@ -32,7 +32,7 @@ export default function LoginPage() {
     if (user) {
       navigate(
         user.role === "admin" ? "/admin/overview" :
-        user.role === "creator" ? "/creator/dashboard" :
+        user.role === "creator" ? "/home" :
         "/home"
       );
     } else {

@@ -1,6 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "react-router-dom";
-import { BookOpen, LogOut, User, LayoutDashboard } from "lucide-react";
+import { BookOpen, LogOut, User, LayoutDashboard, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,6 +16,7 @@ export function Navbar() {
     { href: "/courses", label: "课程" },
     { href: "/series", label: "专题" },
     { href: "/my-learning", label: "我的学习" },
+    ...(user.role === "creator" ? [{ href: "/creator-space", label: "创作空间" }] : []),
   ];
 
   return (
@@ -31,9 +32,22 @@ export function Navbar() {
               <Link
                 key={link.href}
                 to={link.href}
-                className={`text-sm font-medium transition-colors hover:text-primary ${location.pathname.startsWith(link.href) ? "text-primary" : "text-muted-foreground"}`}
+                className={`text-sm font-medium transition-colors hover:text-primary ${
+                  link.href === "/creator-space"
+                    ? location.pathname.startsWith("/creator-space")
+                      ? "text-violet-600"
+                      : "text-violet-500 hover:text-violet-600"
+                    : location.pathname.startsWith(link.href)
+                    ? "text-primary"
+                    : "text-muted-foreground"
+                }`}
               >
-                {link.label}
+                {link.href === "/creator-space" ? (
+                  <span className="flex items-center gap-1">
+                    <PenLine className="h-3.5 w-3.5" />
+                    {link.label}
+                  </span>
+                ) : link.label}
               </Link>
             ))}
           </nav>
@@ -67,6 +81,14 @@ export function Navbar() {
                   <Link to="/admin" className="w-full flex items-center cursor-pointer">
                     <LayoutDashboard className="mr-2 h-4 w-4" />
                     <span>管理后台</span>
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {user.role === "creator" && (
+                <DropdownMenuItem asChild>
+                  <Link to="/creator-space" className="w-full flex items-center cursor-pointer text-violet-600 focus:text-violet-600">
+                    <PenLine className="mr-2 h-4 w-4" />
+                    <span>创作空间</span>
                   </Link>
                 </DropdownMenuItem>
               )}
