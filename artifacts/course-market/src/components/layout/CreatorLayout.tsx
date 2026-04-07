@@ -16,9 +16,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/creator/dashboard", label: "工作台首页", icon: LayoutDashboard },
-  { href: "/creator/courses", label: "我的课程", icon: BookOpen },
-  { href: "/creator/upload", label: "上传课程", icon: Upload },
+  { href: "/creator-space", label: "数据看板", icon: LayoutDashboard, exact: true },
+  { href: "/creator-space/courses", label: "我的课程", icon: BookOpen },
+  { href: "/creator-space/new", label: "上传课程", icon: Upload },
 ];
 
 export function CreatorLayout({ children }: { children: ReactNode }) {
@@ -30,6 +30,11 @@ export function CreatorLayout({ children }: { children: ReactNode }) {
   const handleLogout = () => {
     logout();
     navigate("/login");
+  };
+
+  const isActive = (href: string, exact?: boolean) => {
+    if (exact) return location.pathname === href;
+    return location.pathname === href || location.pathname.startsWith(href + "/");
   };
 
   const Sidebar = ({ mobile = false }: { mobile?: boolean }) => (
@@ -44,12 +49,12 @@ export function CreatorLayout({ children }: { children: ReactNode }) {
       <div className="flex items-center gap-2 px-6 py-5 border-b border-slate-700/60">
         <PenLine className="h-6 w-6 text-violet-400" />
         <span className="font-bold text-lg">课程超市</span>
-        <span className="text-xs text-slate-400 ml-1 mt-0.5">创作者</span>
+        <span className="text-xs text-slate-400 ml-1 mt-0.5">创作空间</span>
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1">
-        {navItems.map(({ href, label, icon: Icon }) => {
-          const active = location.pathname === href || location.pathname.startsWith(href + "/");
+        {navItems.map(({ href, label, icon: Icon, exact }) => {
+          const active = isActive(href, exact);
           return (
             <Link
               key={href}
@@ -130,7 +135,7 @@ export function CreatorLayout({ children }: { children: ReactNode }) {
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
           <PenLine className="h-5 w-5 text-violet-600" />
-          <span className="font-semibold text-slate-800">课程超市创作者工作台</span>
+          <span className="font-semibold text-slate-800">课程超市创作空间</span>
         </header>
 
         <main className="flex-1 p-6 lg:p-8">

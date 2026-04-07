@@ -99,6 +99,7 @@ export type Course = {
   certificate: Certificate;
   attachments: CourseAttachment[];
   relatedCourseIds: string[];
+  requiredLectureIds?: string[];
 };
 
 function makeLecture(id: string, title: string, duration: string, isFree: boolean, videoFile?: string): Lecture {

@@ -21,7 +21,9 @@ import {
 } from "lucide-react";
 
 
-type CourseForm = Omit<Course, "id" | "rating" | "ratingCount" | "isFeatured" | "isRecommended" | "enrollCount" | "lessonCount">;
+type CourseForm = Omit<Course, "id" | "rating" | "ratingCount" | "isFeatured" | "isRecommended" | "enrollCount" | "lessonCount"> & {
+  requiredLectureIds: string[];
+};
 
 function emptySection(): Section {
   return { id: `sec-${Date.now()}`, title: "新章节", lectures: [] };
@@ -133,6 +135,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     certificate: { ...existing.certificate },
     coverGradient: existing.coverGradient, relatedCourseIds: [...existing.relatedCourseIds],
     attachments: [...existing.attachments],
+    requiredLectureIds: [...(existing.requiredLectureIds ?? [])],
   } : {
     title: "", instructor: "", instructorTitle: "", instructorBio: "", subject: "数学", gradeLevel: "小学",
     courseType: "精品课", level: "beginner", tags: [], description: "",
@@ -140,7 +143,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     duration: "", status: "draft",
     sections: [], certificate: { enabled: false, mode: "template", title: "", description: "", issuer: "", sealText: "" },
     coverGradient: "bg-gradient-to-br from-blue-400 to-indigo-600", relatedCourseIds: [],
-    attachments: [],
+    attachments: [], requiredLectureIds: [],
   });
 
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
@@ -189,7 +192,16 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     }));
 
   const deleteSection = (sId: string) =>
-    setForm(prev => ({ ...prev, sections: prev.sections.filter(s => s.id !== sId) }));
+    setForm(prev => {
+      const deletedLectureIds = new Set(
+        (prev.sections.find(s => s.id === sId)?.lectures ?? []).map(l => l.id)
+      );
+      return {
+        ...prev,
+        sections: prev.sections.filter(s => s.id !== sId),
+        requiredLectureIds: prev.requiredLectureIds.filter(id => !deletedLectureIds.has(id)),
+      };
+    });
 
   const moveSection = (sId: string, dir: -1 | 1) => {
     setForm(prev => {
@@ -230,6 +242,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
           ? { ...s, lectures: s.lectures.filter(l => l.id !== lId) }
           : s
       ),
+      requiredLectureIds: prev.requiredLectureIds.filter(id => id !== lId),
     }));
 
   const handleSave = () => {
@@ -241,6 +254,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
       }),
       ...form,
       lessonCount: totalLectures,
+      requiredLectureIds: form.requiredLectureIds,
     } as Course;
     onSave(course);
     toast({ title: isNew ? "课程已创建" : "课程已保存" });
@@ -488,9 +502,27 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                           ) : (
                             <span className="text-sm font-medium flex-1">{lec.title}</span>
                           )}
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs text-muted-foreground">{lec.isFree ? "免费试看" : "付费"}</span>
-                            <Switch checked={lec.isFree} onCheckedChange={v => updateLecture(section.id, lec.id, { isFree: v })} className="scale-75" />
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs text-muted-foreground">{lec.isFree ? "免费试看" : "付费"}</span>
+                              <Switch checked={lec.isFree} onCheckedChange={v => updateLecture(section.id, lec.id, { isFree: v })} className="scale-75" />
+                            </div>
+                            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                className="h-3.5 w-3.5 rounded border-slate-300 accent-violet-600"
+                                checked={form.requiredLectureIds.includes(lec.id)}
+                                onChange={e => {
+                                  const checked = e.target.checked;
+                                  updateForm({
+                                    requiredLectureIds: checked
+                                      ? [...form.requiredLectureIds, lec.id]
+                                      : form.requiredLectureIds.filter(id => id !== lec.id),
+                                  });
+                                }}
+                              />
+                              <span className="text-xs text-violet-700 font-medium">结课必修</span>
+                            </label>
                           </div>
                           <button type="button" onClick={() => setEditingLectureId(editingLectureId === lec.id ? null : lec.id)} className="text-slate-400 hover:text-slate-700"><Pencil className="h-3.5 w-3.5" /></button>
                           <button type="button" onClick={() => deleteLecture(section.id, lec.id)} className="text-slate-400 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>

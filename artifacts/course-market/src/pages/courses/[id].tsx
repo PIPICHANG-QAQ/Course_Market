@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { mockCourses } from "@/data/mockData";
 import { useLearning } from "@/contexts/LearningContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -10,9 +11,13 @@ import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger
 } from "@/components/ui/accordion";
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import {
   Play, Star, Clock, BookOpen, Heart, GraduationCap, Award, Check,
   CheckCircle2, Lock, Users, ChevronLeft, FileText, Download, Target,
-  Layers, Sparkles, LayoutTemplate, ClipboardList, FolderOpen,
+  Layers, Sparkles, LayoutTemplate, ClipboardList, FolderOpen, MessageSquare,
 } from "lucide-react";
 import type { AttachmentCategory, CourseAttachment } from "@/data/mockData";
 import { CourseCard } from "@/components/cards/CourseCard";
@@ -123,13 +128,43 @@ function AttachmentRow({
   );
 }
 
+function StarRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [hover, setHover] = useState(0);
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map(n => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onChange(n)}
+          onMouseEnter={() => setHover(n)}
+          onMouseLeave={() => setHover(0)}
+          className="focus:outline-none"
+        >
+          <Star
+            className={`h-8 w-8 transition-colors ${
+              n <= (hover || value)
+                ? "fill-amber-400 text-amber-400"
+                : "text-slate-300"
+            }`}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
-  const { isEnrolled, getRecord, enroll, toggleFavorite, completeLecture, hasCertificate } = useLearning();
+  const { user } = useAuth();
+  const { isEnrolled, getRecord, enroll, toggleFavorite, completeLecture, hasCertificate, hasRated, submitRating, getCourseRatings } = useLearning();
 
   const course = mockCourses.find(c => c.id === id);
   const [activeLectureId, setActiveLectureId] = useState<string | null>(null);
+  const [ratingDialogOpen, setRatingDialogOpen] = useState(false);
+  const [ratingStars, setRatingStars] = useState(5);
+  const [ratingComment, setRatingComment] = useState("");
 
   if (!course) {
     return (
@@ -144,6 +179,8 @@ export default function CourseDetailPage() {
   const enrolled = isEnrolled(course.id);
   const hasCert = hasCertificate(course.id);
   const relatedCourses = mockCourses.filter(c => course.relatedCourseIds.includes(c.id));
+  const courseRatings = getCourseRatings(course.id);
+  const alreadyRated = user ? hasRated(course.id, user.id) : false;
 
   const allLectures = course.sections.flatMap(s => s.lectures);
   const totalLectures = allLectures.length;
@@ -155,6 +192,13 @@ export default function CourseDetailPage() {
     : course.sections[0];
 
   const isCompleted = (lId: string) => record?.completedLectureIds.includes(lId) ?? false;
+
+  const requiredIds = course.requiredLectureIds ?? [];
+  const meetsCompletionCriteria = requiredIds.length === 0
+    ? (record?.isCompleted ?? false)
+    : requiredIds.every(rid => record?.completedLectureIds.includes(rid) ?? false);
+
+  const canSubmitRating = enrolled && meetsCompletionCriteria && !alreadyRated;
 
   const handleEnroll = () => {
     enroll(course.id);
@@ -168,6 +212,17 @@ export default function CourseDetailPage() {
     const next = allLectures[allLectures.indexOf(activeLecture) + 1];
     if (next) setActiveLectureId(next.id);
     toast({ title: "讲次已完成！" });
+  };
+
+  const handleSubmitRating = () => {
+    if (!user) return;
+    submitRating(course.id, ratingStars, ratingComment, user.name, user.id);
+    setRatingDialogOpen(false);
+    toast({ title: "评分已提交，感谢您的反馈！" });
+  };
+
+  const handleDownload = (name: string) => {
+    toast({ title: `开始下载「${name}」` });
   };
 
   return (
@@ -262,6 +317,20 @@ export default function CourseDetailPage() {
                       </Button>
                     </Link>
                   )}
+                  {canSubmitRating && (
+                    <Button
+                      variant="outline"
+                      className="w-full border-violet-500/50 text-violet-400 hover:text-violet-300 hover:border-violet-400"
+                      onClick={() => setRatingDialogOpen(true)}
+                    >
+                      <Star className="h-4 w-4 mr-2" />提交课程评分
+                    </Button>
+                  )}
+                  {alreadyRated && (
+                    <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-400">
+                      <CheckCircle2 className="h-3.5 w-3.5" />您已完成评分，感谢！
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -334,6 +403,14 @@ export default function CourseDetailPage() {
                     </span>
                   </TabsTrigger>
                 )}
+                <TabsTrigger value="reviews" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-5 text-sm font-medium">
+                  课程评价
+                  {courseRatings.length > 0 && (
+                    <span className="ml-1.5 text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-normal">
+                      {courseRatings.length}
+                    </span>
+                  )}
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" className="mt-0 space-y-6">
@@ -385,6 +462,12 @@ export default function CourseDetailPage() {
                       {course.sections.length} 章节 · {totalLectures} 讲次 · {course.duration}
                     </span>
                   </div>
+                  {requiredIds.length > 0 && (
+                    <div className="flex items-center gap-2 text-xs text-violet-600 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2 mb-4">
+                      <Award className="h-3.5 w-3.5 shrink-0" />
+                      结课标准：需完成 {requiredIds.length} 个「必修」讲次后方可提交评分
+                    </div>
+                  )}
                   <Accordion type="multiple" defaultValue={course.sections.map(s => s.id)} className="space-y-2">
                     {course.sections.map(section => (
                       <AccordionItem key={section.id} value={section.id} className="border border-border/40 rounded-lg overflow-hidden">
@@ -414,6 +497,9 @@ export default function CourseDetailPage() {
                               <span className="text-sm flex-1">{lec.title}</span>
                               {lec.isFree && !enrolled && (
                                 <Badge className="text-xs bg-amber-100 text-amber-700 border-amber-200 px-1.5 py-0">免费</Badge>
+                              )}
+                              {requiredIds.includes(lec.id) && (
+                                <Badge className="text-xs bg-violet-100 text-violet-700 border-violet-200 px-1.5 py-0">必修</Badge>
                               )}
                               {lec.materials.length > 0 && (
                                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
@@ -462,37 +548,89 @@ export default function CourseDetailPage() {
                             报名后即可下载全部 <span className="font-semibold">{course.attachments.filter(a => a.requiresEnrollment).length}</span> 个课程资料
                           </p>
                         </div>
-                        <Button
-                          size="sm"
-                          className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white text-xs h-8"
-                          onClick={handleEnroll}
-                        >
-                          <GraduationCap className="h-3.5 w-3.5 mr-1" />
-                          立即报名
-                        </Button>
+                        <Button size="sm" className="shrink-0" onClick={handleEnroll}>立即报名</Button>
                       </div>
                     )}
 
-                    <div className="space-y-2">
-                      {course.attachments.map(attachment => (
-                        <AttachmentRow
-                          key={attachment.id}
-                          attachment={attachment}
-                          enrolled={enrolled}
-                          onDownload={(name) => toast({ title: `文件下载中，请稍候`, description: name })}
-                        />
+                    <div className="space-y-3">
+                      {course.attachments.map(att => (
+                        <AttachmentRow key={att.id} attachment={att} enrolled={enrolled} onDownload={handleDownload} />
                       ))}
                     </div>
                   </div>
                 </TabsContent>
               )}
+
+              <TabsContent value="reviews" className="mt-0">
+                <div className="bg-card border border-border/50 rounded-xl p-5 space-y-5">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 text-primary" />
+                    <h3 className="font-bold text-base">课程评价</h3>
+                    {courseRatings.length > 0 && (
+                      <span className="text-xs text-muted-foreground ml-auto">{courseRatings.length} 条评价</span>
+                    )}
+                  </div>
+
+                  {canSubmitRating && (
+                    <div className="flex items-center justify-between gap-3 bg-violet-50 border border-violet-200 rounded-xl px-4 py-3">
+                      <div>
+                        <p className="text-sm font-medium text-violet-800">您已完成结课标准 🎉</p>
+                        <p className="text-xs text-violet-600 mt-0.5">分享您的学习体验，帮助更多人选课</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="bg-violet-600 hover:bg-violet-700 shrink-0"
+                        onClick={() => setRatingDialogOpen(true)}
+                      >
+                        <Star className="h-3.5 w-3.5 mr-1" />提交评分
+                      </Button>
+                    </div>
+                  )}
+
+                  {courseRatings.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <Star className="h-10 w-10 mx-auto mb-3 opacity-20" />
+                      <p className="font-medium">暂无评价</p>
+                      <p className="text-sm mt-1">完成课程后成为第一位评价者</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {courseRatings.map((r, i) => (
+                        <div key={i} className="border border-border/40 rounded-xl p-4 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                                {r.authorName.charAt(0)}
+                              </div>
+                              <span className="font-medium text-sm">{r.authorName}</span>
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map(n => (
+                                <Star key={n} className={`h-3.5 w-3.5 ${n <= r.stars ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} />
+                              ))}
+                            </div>
+                          </div>
+                          {r.comment && (
+                            <p className="text-sm text-muted-foreground leading-relaxed pl-10">{r.comment}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground/60 pl-10">
+                            {new Date(r.createdAt).toLocaleDateString("zh-CN")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </TabsContent>
             </Tabs>
 
             {relatedCourses.length > 0 && (
-              <div className="pt-6 border-t border-border/50">
-                <h3 className="text-xl font-bold mb-5">相关推荐</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {relatedCourses.map(c => <CourseCard key={c.id} course={c} compact />)}
+              <div className="space-y-4">
+                <h3 className="font-bold text-lg">相关推荐</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {relatedCourses.map(c => (
+                    <CourseCard key={c.id} course={c} />
+                  ))}
                 </div>
               </div>
             )}
@@ -538,6 +676,9 @@ export default function CourseDetailPage() {
                           <div className="flex-1 min-w-0">
                             <p className={`text-xs leading-tight ${activeLecture?.id === lec.id ? 'text-primary font-medium' : 'text-foreground'}`}>
                               {lec.title}
+                              {requiredIds.includes(lec.id) && (
+                                <span className="ml-1 text-violet-600">●</span>
+                              )}
                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5 font-mono">{lec.duration}</p>
                           </div>
@@ -551,6 +692,40 @@ export default function CourseDetailPage() {
           </div>
         </div>
       </div>
+
+      <Dialog open={ratingDialogOpen} onOpenChange={setRatingDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>提交课程评分</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 py-2">
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground mb-3">您对本课程的综合评价</p>
+              <div className="flex justify-center">
+                <StarRating value={ratingStars} onChange={setRatingStars} />
+              </div>
+              <p className="text-sm font-medium text-amber-600 mt-2">
+                {["", "非常差", "较差", "一般", "不错", "非常好"][ratingStars]}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground">评语（选填）</label>
+              <Textarea
+                placeholder="分享您的学习感受，帮助其他教师做出选择..."
+                value={ratingComment}
+                onChange={e => setRatingComment(e.target.value)}
+                rows={4}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRatingDialogOpen(false)}>取消</Button>
+            <Button onClick={handleSubmitRating} disabled={ratingStars === 0}>
+              <Star className="h-4 w-4 mr-1.5" />提交评分
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

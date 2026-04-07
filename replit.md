@@ -57,7 +57,27 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Data model**: Course has `sections[]` → `lectures[]` → `materials[]`; `certificate` object; `whatYouLearn`, `requirements`, `targetAudience`, `instructorBio`
 - **Dictionary codes**: SUBJECT, GRADE, COURSE_TYPE, COURSE_TAG, LEVEL, USER_ROLE, USER_STATUS, COURSE_STATUS, LECTURE_TYPE
 - **DictContext** (`src/contexts/DictContext.tsx`): `getEnabledItems(code)` used by course-editor dropdowns and tag chips; changing dict items updates all consumers live
-- **Key components**: `CourseCard`, `SeriesCard`, `FilterSidebar`, `Navbar`, `Layout`, `AdminLayout`
+- **Key components**: `CourseCard`, `SeriesCard`, `FilterSidebar`, `Navbar`, `Layout`, `AdminLayout`, `CreatorLayout`
+- **Creator Space** (`/creator-space/*`):
+  - Access: only users with role `creator` or `admin`; non-creator users redirected to `/home`
+  - Uses `CreatorLayout` sidebar with nav items: 数据看板 (`/creator-space`), 我的课程 (`/creator-space/courses`), 上传课程 (`/creator-space/new`)
+  - `/creator-space` — Dashboard: 4 stat cards (总课程数, 已发布, 总报名人数, 平均评分) + recharts line/bar charts (7-day enrollment trend, course rating distribution)
+  - `/creator-space/courses` — Creator's course list table with status badges
+  - `/creator-space/new` — Upload/create new course
+  - `/creator-space/courses/:id` — Edit specific course (reuses admin course editor)
+- **Rating System** (in `LearningContext`):
+  - `CourseRating` type: `{ courseId, userId, rating (1-5), comment, timestamp }`
+  - `submitRating(courseId, rating, comment)` — stores to localStorage key `course_market_ratings`
+  - `hasRated(courseId)` — prevents duplicate ratings per course per user
+  - `getCourseRatings(courseId)` — returns all reviews for a course
+  - Course detail page `/courses/:id` has "课程评价" tab showing reviews; "提交评分" button appears when enrolled and meets completion criteria
+- **Course Required Lectures** (`requiredLectureIds: string[]` on `Course` type):
+  - Admin course editor (课程大纲 tab) shows "结课必修" checkbox per lecture
+  - Empty `requiredLectureIds` = all lectures required (standard completion)
+- **Accounts** (creator added):
+  - Teacher: `teacher@edu.cn` / `123456`
+  - Creator: `creator@edu.cn` / `123456`
+  - Admin: `admin@edu.cn` / `123456`
 
 ### API Server (`artifacts/api-server`)
 - **Type**: Express 5 backend

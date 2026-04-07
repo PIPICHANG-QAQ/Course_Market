@@ -1,190 +1,122 @@
-import { useAuth } from "@/contexts/AuthContext";
-import { mockCreatorCourses } from "@/data/creatorCourses";
-import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { useLearning } from "@/contexts/LearningContext";
+import { useCreatorCourses } from "@/contexts/CreatorCoursesContext";
+import { BookOpen, Eye, Users, Star, TrendingUp } from "lucide-react";
 import {
-  BookOpen, Upload, Eye, Users, Clock, CheckCircle2, AlertCircle, PenLine, ArrowRight, TrendingUp,
-} from "lucide-react";
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar,
+} from "recharts";
 
-const STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  draft: { label: "草稿", className: "bg-slate-100 text-slate-600" },
-  reviewing: { label: "审核中", className: "bg-amber-100 text-amber-700" },
-  published: { label: "已发布", className: "bg-emerald-100 text-emerald-700" },
-  rejected: { label: "未通过", className: "bg-red-100 text-red-700" },
-};
+const enrollTrend = [
+  { day: "4/1", count: 42 },
+  { day: "4/2", count: 58 },
+  { day: "4/3", count: 35 },
+  { day: "4/4", count: 71 },
+  { day: "4/5", count: 64 },
+  { day: "4/6", count: 89 },
+  { day: "4/7", count: 55 },
+];
 
 export default function CreatorDashboardPage() {
-  const { user } = useAuth();
+  const { courses } = useCreatorCourses();
+  const { ratings } = useLearning();
 
-  const published = mockCreatorCourses.filter(c => c.status === "published");
-  const reviewing = mockCreatorCourses.filter(c => c.status === "reviewing");
-  const drafts = mockCreatorCourses.filter(c => c.status === "draft");
-  const rejected = mockCreatorCourses.filter(c => c.status === "rejected");
-  const totalViews = mockCreatorCourses.reduce((s, c) => s + c.views, 0);
-  const totalEnrollments = mockCreatorCourses.reduce((s, c) => s + c.enrollments, 0);
+  const totalCourses = courses.length;
+  const published = courses.filter(c => c.status === "published").length;
+  const totalEnroll = courses.reduce((a, c) => a + c.enrollCount, 0);
 
-  const recentCourses = [...mockCreatorCourses].sort(
-    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-  ).slice(0, 5);
+  const allRatings = ratings;
+  const avgRating = allRatings.length > 0
+    ? (allRatings.reduce((sum, r) => sum + r.stars, 0) / allRatings.length).toFixed(1)
+    : (courses.reduce((a, c) => a + c.rating, 0) / courses.length).toFixed(1);
+
+  const stats = [
+    { label: "总课程数", value: totalCourses, icon: BookOpen, color: "text-violet-600", bg: "bg-violet-100" },
+    { label: "已发布", value: published, icon: Eye, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "总报名人数", value: totalEnroll.toLocaleString(), icon: Users, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "平均评分", value: avgRating, icon: Star, color: "text-amber-500", bg: "bg-amber-50" },
+  ];
 
   return (
-    <div className="space-y-8 max-w-5xl">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            你好，{user?.name} 👋
-          </h1>
-          <p className="text-slate-500 mt-1">这是您的创作者工作台，管理您上传的课程内容</p>
-        </div>
-        <Button className="bg-violet-600 hover:bg-violet-700 gap-2" asChild>
-          <Link to="/creator/upload">
-            <Upload className="h-4 w-4" />
-            上传新课程
-          </Link>
-        </Button>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">数据看板</h1>
+        <p className="text-sm text-muted-foreground mt-1">创作空间运营概览</p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: "课程上传数",
-            value: mockCreatorCourses.length,
-            icon: BookOpen,
-            color: "text-violet-600",
-            bg: "bg-violet-50",
-            border: "border-violet-100",
-          },
-          {
-            label: "总浏览量",
-            value: totalViews.toLocaleString(),
-            icon: Eye,
-            color: "text-blue-600",
-            bg: "bg-blue-50",
-            border: "border-blue-100",
-          },
-          {
-            label: "累计学习人次",
-            value: totalEnrollments.toLocaleString(),
-            icon: Users,
-            color: "text-emerald-600",
-            bg: "bg-emerald-50",
-            border: "border-emerald-100",
-          },
-          {
-            label: "待审核",
-            value: reviewing.length,
-            icon: Clock,
-            color: "text-amber-600",
-            bg: "bg-amber-50",
-            border: "border-amber-100",
-          },
-        ].map(({ label, value, icon: Icon, color, bg, border }) => (
-          <div key={label} className={`rounded-xl p-5 border ${border} ${bg}`}>
-            <div className={`inline-flex p-2 rounded-lg bg-white mb-3 shadow-sm border ${border}`}>
-              <Icon className={`h-4 w-4 ${color}`} />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {stats.map(({ label, value, icon: Icon, color, bg }) => (
+          <div key={label} className="bg-card border border-border/50 rounded-xl p-4 flex items-center gap-3">
+            <div className={`${bg} p-2.5 rounded-lg`}>
+              <Icon className={`h-5 w-5 ${color}`} />
             </div>
-            <div className={`text-2xl font-bold ${color} mb-0.5`}>{value}</div>
-            <div className="text-sm text-slate-500">{label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {[
-          {
-            label: "草稿",
-            count: drafts.length,
-            icon: PenLine,
-            desc: "尚未提交审核",
-            color: "text-slate-600",
-            bg: "bg-slate-50",
-          },
-          {
-            label: "审核中",
-            count: reviewing.length,
-            icon: Clock,
-            desc: "等待管理员审核",
-            color: "text-amber-600",
-            bg: "bg-amber-50",
-          },
-          {
-            label: "未通过",
-            count: rejected.length,
-            icon: AlertCircle,
-            desc: "需修改后重新提交",
-            color: "text-red-600",
-            bg: "bg-red-50",
-          },
-        ].map(({ label, count, icon: Icon, desc, color, bg }) => (
-          <div key={label} className={`rounded-xl p-4 ${bg} border border-slate-100 flex items-center gap-4`}>
-            <Icon className={`h-8 w-8 ${color} shrink-0`} />
             <div>
-              <div className="flex items-baseline gap-1.5">
-                <span className={`text-xl font-bold ${color}`}>{count}</span>
-                <span className="text-sm font-medium text-slate-700">{label}</span>
-              </div>
-              <p className="text-xs text-slate-400">{desc}</p>
+              <div className="text-2xl font-bold">{value}</div>
+              <div className="text-xs text-muted-foreground">{label}</div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-slate-500" />
-            <h2 className="font-semibold text-slate-800">最近更新的课程</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-card border border-border/50 rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <TrendingUp className="h-5 w-5 text-blue-500" />
+            <h2 className="font-semibold text-base">近 7 天报名趋势</h2>
           </div>
-          <Button variant="ghost" size="sm" className="text-violet-600 hover:text-violet-700 gap-1 text-xs" asChild>
-            <Link to="/creator/courses">
-              查看全部 <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
+          <ResponsiveContainer width="100%" height={200}>
+            <LineChart data={enrollTrend}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
+              <Tooltip
+                contentStyle={{ borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: 12 }}
+                labelStyle={{ fontWeight: 600 }}
+              />
+              <Line
+                type="monotone"
+                dataKey="count"
+                name="报名人数"
+                stroke="#6366f1"
+                strokeWidth={2}
+                dot={{ r: 4, fill: "#6366f1" }}
+                activeDot={{ r: 6 }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
         </div>
-        <div className="divide-y divide-slate-100">
-          {recentCourses.map(course => {
-            const status = STATUS_LABELS[course.status];
-            return (
-              <div key={course.id} className="flex items-center gap-4 px-6 py-3.5">
-                <div className="h-10 w-10 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center text-xl shrink-0">
-                  {course.coverEmoji}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-slate-800 text-sm truncate">{course.title}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {course.subject} · {course.gradeLevel} · 更新于 {course.updatedAt}
-                  </p>
-                </div>
-                <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${status.className}`}>
-                  {status.label}
-                </span>
-                {course.status === "published" && (
-                  <div className="flex items-center gap-1 text-xs text-slate-400 shrink-0">
-                    <Eye className="h-3 w-3" /> {course.views.toLocaleString()}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+
+        <div className="bg-card border border-border/50 rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <BookOpen className="h-5 w-5 text-violet-500" />
+            <h2 className="font-semibold text-base">各课程报名人数</h2>
+          </div>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={courses.slice(0, 6).map(c => ({ name: c.title.slice(0, 6) + "…", count: c.enrollCount }))}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 12 }} />
+              <Tooltip
+                contentStyle={{ borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: 12 }}
+                labelStyle={{ fontWeight: 600 }}
+              />
+              <Bar dataKey="count" name="报名人数" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-gradient-to-br from-violet-500 to-purple-600 rounded-xl p-6 text-white">
-          <BookOpen className="h-8 w-8 text-violet-200 mb-3" />
-          <h3 className="font-bold text-lg mb-1">继续完善您的课程</h3>
-          <p className="text-violet-100 text-sm mb-4">您有 {drafts.length} 门草稿课程等待发布</p>
-          <Button size="sm" className="bg-white text-violet-700 hover:bg-violet-50" asChild>
-            <Link to="/creator/courses">查看草稿</Link>
-          </Button>
-        </div>
-        <div className="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl p-6 text-white">
-          <Upload className="h-8 w-8 text-blue-200 mb-3" />
-          <h3 className="font-bold text-lg mb-1">分享新的教学智慧</h3>
-          <p className="text-blue-100 text-sm mb-4">上传您的课程，帮助更多教师成长</p>
-          <Button size="sm" className="bg-white text-blue-700 hover:bg-blue-50" asChild>
-            <Link to="/creator/upload">立即上传</Link>
-          </Button>
+      <div className="bg-card border border-border/50 rounded-xl p-5">
+        <h2 className="font-semibold text-base mb-4">课程状态分布</h2>
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            { label: "已发布", count: courses.filter(c => c.status === "published").length, color: "text-emerald-600 bg-emerald-50 border-emerald-200" },
+            { label: "草稿", count: courses.filter(c => c.status === "draft").length, color: "text-amber-600 bg-amber-50 border-amber-200" },
+            { label: "已归档", count: courses.filter(c => c.status === "archived").length, color: "text-slate-600 bg-slate-50 border-slate-200" },
+          ].map(({ label, count, color }) => (
+            <div key={label} className={`rounded-xl border p-4 text-center ${color}`}>
+              <div className="text-3xl font-bold">{count}</div>
+              <div className="text-sm mt-1">{label}</div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

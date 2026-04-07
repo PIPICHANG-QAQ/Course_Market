@@ -8,6 +8,7 @@ import { DictProvider } from "@/contexts/DictContext";
 import { HomepageProvider } from "@/contexts/HomepageContext";
 import { Layout } from "@/components/layout/Layout";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { CreatorLayout } from "@/components/layout/CreatorLayout";
 import NotFound from "@/pages/not-found";
 
 import PortalPage from "@/pages/portal";
@@ -21,7 +22,9 @@ import SeriesDetailPage from "@/pages/series/[id]";
 import MyLearningPage from "@/pages/my-learning";
 import ProfilePage from "@/pages/profile";
 import CertificatePage from "@/pages/certificate";
-import CreatorSpacePage from "@/pages/creator-space";
+import CreatorCoursesListPage from "@/pages/creator-space";
+import CreatorDashboardPage from "@/pages/creator/dashboard";
+import AdminCourseEditorForCreator from "@/pages/admin/course-editor";
 
 import AdminOverviewPage from "@/pages/admin/overview";
 import AdminCoursesPage from "@/pages/admin/courses";
@@ -31,6 +34,9 @@ import AdminOrganizationsPage from "@/pages/admin/organizations";
 import AdminReportsPage from "@/pages/admin/reports";
 import AdminDictionaryPage from "@/pages/admin/dictionary";
 import AdminHomepagePage from "@/pages/admin/homepage";
+
+import type { Course } from "@/data/mockData";
+import { CreatorCoursesProvider, useCreatorCourses } from "@/contexts/CreatorCoursesContext";
 
 const queryClient = new QueryClient();
 
@@ -54,6 +60,42 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   if (user.role !== "admin") return <Navigate to="/home" replace />;
 
   return <AdminLayout>{children}</AdminLayout>;
+}
+
+function CreatorRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
+
+  if (!user) return <Navigate to="/login" replace />;
+
+  if (user.role !== "creator") return <Navigate to="/home" replace />;
+
+  return <CreatorLayout>{children}</CreatorLayout>;
+}
+
+function CreatorSpaceUploadPage() {
+  const { courses, setCourses } = useCreatorCourses();
+  const handleSave = (updated: Course) => {
+    setCourses(prev => {
+      const exists = prev.find(c => c.id === updated.id);
+      return exists ? prev.map(c => c.id === updated.id ? updated : c) : [...prev, updated];
+    });
+  };
+  return <AdminCourseEditorForCreator allCourses={courses} onSave={handleSave} basePath="/creator-space/courses" />;
+}
+
+function CreatorSpaceRoutes() {
+  return (
+    <CreatorCoursesProvider>
+      <Routes>
+        <Route path="courses/:id" element={<CreatorRoute><CreatorCoursesListPage /></CreatorRoute>} />
+        <Route path="courses" element={<CreatorRoute><CreatorCoursesListPage /></CreatorRoute>} />
+        <Route path="new" element={<CreatorRoute><CreatorSpaceUploadPage /></CreatorRoute>} />
+        <Route path="" element={<CreatorRoute><CreatorDashboardPage /></CreatorRoute>} />
+      </Routes>
+    </CreatorCoursesProvider>
+  );
 }
 
 function Router() {
@@ -82,8 +124,8 @@ function Router() {
         <Route path="/my-learning" element={<ProtectedRoute><MyLearningPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/certificate/:id" element={<ProtectedRoute><CertificatePage /></ProtectedRoute>} />
-        <Route path="/creator-space" element={<ProtectedRoute><CreatorSpacePage /></ProtectedRoute>} />
-        <Route path="/creator-space/:id" element={<ProtectedRoute><CreatorSpacePage /></ProtectedRoute>} />
+
+        <Route path="/creator-space/*" element={<CreatorSpaceRoutes />} />
 
         <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
         <Route path="/admin/overview" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />

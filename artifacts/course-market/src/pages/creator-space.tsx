@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useParams, Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { mockCourses, Course } from "@/data/mockData";
+import type { Course } from "@/data/mockData";
+import { useCreatorCourses } from "@/contexts/CreatorCoursesContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Pencil, Trash2, Eye, BookOpen, Users, Star, GraduationCap, PenLine } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Eye, GraduationCap, Star } from "lucide-react";
 import AdminCourseEditor from "./admin/course-editor";
 
 const BASE = "/creator-space";
@@ -24,11 +25,11 @@ const statusConfig: Record<Course["status"], { label: string; className: string 
   archived: { label: "已归档", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
-export default function CreatorSpacePage() {
+export default function CreatorCoursesListPage() {
   const { user } = useAuth();
   const { id } = useParams<{ id?: string }>();
   const { toast } = useToast();
-  const [courses, setCourses] = useState<Course[]>(mockCourses);
+  const { courses, setCourses } = useCreatorCourses();
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Course | null>(null);
 
@@ -57,7 +58,7 @@ export default function CreatorSpacePage() {
   );
 
   if (isEditing) {
-    return <AdminCourseEditor allCourses={courses} onSave={handleSave} basePath={BASE} />;
+    return <AdminCourseEditor allCourses={courses} onSave={handleSave} basePath={`${BASE}/courses`} />;
   }
 
   const totalLectures = (c: Course) => c.sections.reduce((a, s) => a + s.lectures.length, 0);
@@ -66,34 +67,12 @@ export default function CreatorSpacePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <PenLine className="h-5 w-5 text-violet-600" />
-            <h1 className="text-2xl font-bold text-foreground">创作空间</h1>
-          </div>
+          <h1 className="text-2xl font-bold text-foreground">我的课程</h1>
           <p className="text-sm text-muted-foreground">共 {courses.length} 门课程</p>
         </div>
         <Button asChild className="gap-2 bg-violet-600 hover:bg-violet-700">
           <Link to={`${BASE}/new`}><Plus className="h-4 w-4" />上传新课程</Link>
         </Button>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-card border border-border/50 rounded-xl p-4 flex items-center gap-3">
-          <div className="bg-violet-100 p-2.5 rounded-lg"><BookOpen className="h-5 w-5 text-violet-600" /></div>
-          <div><div className="text-2xl font-bold">{courses.length}</div><div className="text-xs text-muted-foreground">总课程数</div></div>
-        </div>
-        <div className="bg-card border border-border/50 rounded-xl p-4 flex items-center gap-3">
-          <div className="bg-emerald-50 p-2.5 rounded-lg"><Eye className="h-5 w-5 text-emerald-600" /></div>
-          <div><div className="text-2xl font-bold">{courses.filter(c => c.status === "published").length}</div><div className="text-xs text-muted-foreground">已发布</div></div>
-        </div>
-        <div className="bg-card border border-border/50 rounded-xl p-4 flex items-center gap-3">
-          <div className="bg-blue-50 p-2.5 rounded-lg"><Users className="h-5 w-5 text-blue-600" /></div>
-          <div><div className="text-2xl font-bold">{courses.reduce((a, c) => a + c.enrollCount, 0).toLocaleString()}</div><div className="text-xs text-muted-foreground">总报名人数</div></div>
-        </div>
-        <div className="bg-card border border-border/50 rounded-xl p-4 flex items-center gap-3">
-          <div className="bg-amber-50 p-2.5 rounded-lg"><Star className="h-5 w-5 text-amber-500" /></div>
-          <div><div className="text-2xl font-bold">{(courses.reduce((a, c) => a + c.rating, 0) / courses.length).toFixed(1)}</div><div className="text-xs text-muted-foreground">平均评分</div></div>
-        </div>
       </div>
 
       <div className="bg-card border border-border/50 rounded-xl overflow-hidden">
@@ -155,7 +134,7 @@ export default function CreatorSpacePage() {
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" asChild>
-                        <Link to={`${BASE}/${course.id}`}><Pencil className="h-3.5 w-3.5" /></Link>
+                        <Link to={`${BASE}/courses/${course.id}`}><Pencil className="h-3.5 w-3.5" /></Link>
                       </Button>
                       <Button
                         variant="ghost" size="icon"
