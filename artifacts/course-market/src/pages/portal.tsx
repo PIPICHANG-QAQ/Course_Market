@@ -5,57 +5,55 @@ export default function PortalPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col">
-      <header className="flex items-center justify-center pt-12 pb-2 gap-3">
-        <div className="bg-blue-500/20 p-2.5 rounded-xl">
-          <BookOpen className="h-7 w-7 text-blue-400" />
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/30 flex flex-col">
+      <header className="flex items-center justify-center pt-14 pb-2 gap-3">
+        <div className="bg-blue-600 p-2.5 rounded-xl shadow-sm shadow-blue-200">
+          <BookOpen className="h-6 w-6 text-white" />
         </div>
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-white tracking-tight">课程超市</h1>
-          <p className="text-xs text-slate-500 -mt-0.5">专业教师能力成长平台</p>
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 leading-none">课程超市</h1>
+          <p className="text-xs text-slate-400 mt-0.5">专业教师能力成长平台</p>
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center px-6 py-10">
-        <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold text-white mb-3 tracking-tight">请选择入口</h2>
-          <p className="text-slate-400 text-base">根据您的身份选择对应的登录入口</p>
+      <main className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+        <div className="text-center mb-10">
+          <h2 className="text-4xl font-bold text-slate-900 mb-3 tracking-tight">请选择登录入口</h2>
+          <p className="text-slate-500">根据您的身份选择对应的入口</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 w-full max-w-2xl">
           <button
             onClick={() => navigate("/login")}
-            className="group relative bg-gradient-to-br from-blue-600/20 to-indigo-600/10 border border-blue-500/30 rounded-2xl p-8 text-left hover:border-blue-400/60 hover:from-blue-600/30 hover:to-indigo-600/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+            className="group bg-white rounded-2xl p-8 text-left border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400/50 relative"
           >
-            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-              <ArrowRight className="h-5 w-5 text-blue-400" />
+            <div className="absolute top-5 right-5 h-8 w-8 rounded-full bg-blue-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <ArrowRight className="h-4 w-4 text-blue-500" />
             </div>
 
-            <div className="bg-blue-500/20 w-14 h-14 rounded-2xl flex items-center justify-center mb-6">
-              <GraduationCap className="h-7 w-7 text-blue-400" />
+            <div className="bg-blue-50 w-12 h-12 rounded-xl flex items-center justify-center mb-5 border border-blue-100">
+              <GraduationCap className="h-6 w-6 text-blue-600" />
             </div>
 
-            <h3 className="text-xl font-bold text-white mb-1.5">教师学习平台</h3>
-            <p className="text-sm text-slate-400 mb-6 leading-relaxed">
+            <h3 className="text-lg font-bold text-slate-900 mb-1">教师学习平台</h3>
+            <p className="text-sm text-slate-500 mb-5 leading-relaxed">
               探索专业发展课程，追踪学习进度，获取结业证书
             </p>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {[
                 { icon: BookOpen, text: "海量优质课程资源" },
                 { icon: Award, text: "结业证书认证" },
                 { icon: Layers, text: "系统化学习路径" },
               ].map(({ icon: Icon, text }) => (
-                <div key={text} className="flex items-center gap-2.5 text-sm text-slate-400">
-                  <div className="bg-blue-500/15 p-1 rounded-md">
-                    <Icon className="h-3.5 w-3.5 text-blue-400" />
-                  </div>
+                <div key={text} className="flex items-center gap-2 text-sm text-slate-600">
+                  <Icon className="h-3.5 w-3.5 text-blue-500 shrink-0" />
                   {text}
                 </div>
               ))}
             </div>
 
-            <div className="mt-7 flex items-center gap-2 text-blue-400 text-sm font-medium group-hover:gap-3 transition-all">
+            <div className="mt-6 flex items-center gap-1.5 text-blue-600 text-sm font-semibold group-hover:gap-2.5 transition-all">
               进入学习平台
               <ArrowRight className="h-4 w-4" />
             </div>
@@ -63,38 +61,36 @@ export default function PortalPage() {
 
           <button
             onClick={() => navigate("/admin/login")}
-            className="group relative bg-gradient-to-br from-slate-800/80 to-slate-800/40 border border-slate-700/60 rounded-2xl p-8 text-left hover:border-slate-600/80 hover:from-slate-800 hover:to-slate-700/60 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-slate-500/50"
+            className="group bg-white rounded-2xl p-8 text-left border border-slate-200 shadow-sm hover:shadow-md hover:border-slate-400 hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-slate-400/40 relative"
           >
-            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-              <ArrowRight className="h-5 w-5 text-slate-400" />
+            <div className="absolute top-5 right-5 h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <ArrowRight className="h-4 w-4 text-slate-600" />
             </div>
 
-            <div className="bg-slate-700/60 w-14 h-14 rounded-2xl flex items-center justify-center mb-6">
-              <LayoutDashboard className="h-7 w-7 text-slate-300" />
+            <div className="bg-slate-100 w-12 h-12 rounded-xl flex items-center justify-center mb-5 border border-slate-200">
+              <LayoutDashboard className="h-6 w-6 text-slate-700" />
             </div>
 
-            <h3 className="text-xl font-bold text-white mb-1.5">管理后台</h3>
-            <p className="text-sm text-slate-400 mb-6 leading-relaxed">
+            <h3 className="text-lg font-bold text-slate-900 mb-1">管理后台</h3>
+            <p className="text-sm text-slate-500 mb-5 leading-relaxed">
               管理课程内容，维护用户数据，查看平台运营报表
             </p>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {[
                 { icon: BookOpen, text: "课程与专题管理" },
                 { icon: Users, text: "用户与权限管理" },
                 { icon: BarChart2, text: "数据报表与分析" },
                 { icon: Database, text: "字典与配置管理" },
               ].map(({ icon: Icon, text }) => (
-                <div key={text} className="flex items-center gap-2.5 text-sm text-slate-400">
-                  <div className="bg-slate-700/60 p-1 rounded-md">
-                    <Icon className="h-3.5 w-3.5 text-slate-400" />
-                  </div>
+                <div key={text} className="flex items-center gap-2 text-sm text-slate-600">
+                  <Icon className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                   {text}
                 </div>
               ))}
             </div>
 
-            <div className="mt-7 flex items-center gap-2 text-slate-300 text-sm font-medium group-hover:gap-3 transition-all">
+            <div className="mt-6 flex items-center gap-1.5 text-slate-700 text-sm font-semibold group-hover:gap-2.5 transition-all">
               进入管理后台
               <ArrowRight className="h-4 w-4" />
             </div>
@@ -102,8 +98,8 @@ export default function PortalPage() {
         </div>
       </main>
 
-      <footer className="pb-8 text-center">
-        <p className="text-xs text-slate-600">© 2025 课程超市 · 专业教师能力成长平台</p>
+      <footer className="pb-10 text-center">
+        <p className="text-xs text-slate-400">© 2025 课程超市 · 专业教师能力成长平台</p>
       </footer>
     </div>
   );
