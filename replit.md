@@ -30,8 +30,13 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
   - Admin: `admin@edu.cn` / `123456`
 - **State management**: `LearningContext` (localStorage-persisted enrollment, progress, favorites, certificates)
 - **Initial demo records**: c1=65%, c3=100%, c6=30%, c14=100% complete; c3 & c14 have earned certificates
+- **Portal System** (dual-portal login):
+  - `/portal` — Dark full-screen portal selection: two cards to enter 教师学习平台 or 管理后台
+  - `/login` — Teacher portal login: split-screen, blue/indigo gradient left + white form right; teacher quick-fill
+  - `/admin/login` — Admin portal login: dark slate theme; feature list left + dark form right; admin quick-fill; rejects non-admin roles
+  - Root `/` redirects to `/portal` when unauthenticated; admin routes redirect to `/admin/login`
 - **Frontend Pages**:
-  - `/login` — Login with quick-fill demo buttons
+  - `/login` — Teacher portal login
   - `/home` — Hero banner, recommended courses, hot series, subject categories, continue learning
   - `/courses` — Course list with multi-dimensional filtering (grade/subject/type/tags) + search
   - `/courses/:id` — **Udemy-style** course detail: dark slate hero, rating/enrollment stats, enroll flow, curriculum accordion sidebar, active lecture player, mark-complete button, materials download, tabbed content (概述/大纲目录/讲师简介)

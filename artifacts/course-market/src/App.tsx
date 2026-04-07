@@ -9,7 +9,9 @@ import { Layout } from "@/components/layout/Layout";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import NotFound from "@/pages/not-found";
 
+import PortalPage from "@/pages/portal";
 import LoginPage from "@/pages/login";
+import AdminLoginPage from "@/pages/admin-login";
 import HomePage from "@/pages/home";
 import CourseListPage from "@/pages/courses/index";
 import CourseDetailPage from "@/pages/courses/[id]";
@@ -28,14 +30,12 @@ import AdminDictionaryPage from "@/pages/admin/dictionary";
 
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
 
   if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
 
   if (!user) return <Navigate to="/login" replace />;
-
-  if (adminOnly && user.role !== "admin") return <Navigate to="/home" replace />;
 
   return <Layout>{children}</Layout>;
 }
@@ -45,7 +45,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
   if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/admin/login" replace />;
 
   if (user.role !== "admin") return <Navigate to="/home" replace />;
 
@@ -62,8 +62,10 @@ function Router() {
   return (
     <BrowserRouter basename={base}>
       <Routes>
-        <Route path="/" element={user ? <Navigate to="/home" replace /> : <Navigate to="/login" replace />} />
+        <Route path="/" element={user ? <Navigate to="/home" replace /> : <Navigate to="/portal" replace />} />
+        <Route path="/portal" element={<PortalPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
         <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
         <Route path="/courses/:id" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />

@@ -5,7 +5,7 @@ type User = typeof mockUsers[0];
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, pass: string) => Promise<boolean>;
+  login: (email: string, pass: string) => Promise<User | null>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -29,15 +29,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, pass: string) => {
-    // Simulate network
     await new Promise(r => setTimeout(r, 600));
     const found = mockUsers.find(u => u.email === email && u.password === pass);
     if (found) {
       setUser(found);
       localStorage.setItem("auth_user", JSON.stringify(found));
-      return true;
+      return found;
     }
-    return false;
+    return null;
   };
 
   const logout = () => {
