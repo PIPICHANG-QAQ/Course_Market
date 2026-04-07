@@ -1,9 +1,7 @@
-export type OrgType = "小学" | "初中" | "高中" | "完全中学" | "九年一贯制" | "职业学校" | "教育机构" | "其他";
-
 export type Organization = {
   id: string;
   name: string;
-  type: OrgType;
+  type: string;
   province: string;
   city: string;
   address: string;
@@ -13,6 +11,7 @@ export type Organization = {
   status: "active" | "inactive";
   createdAt: string;
   note?: string;
+  tags: string[];
 };
 
 export const mockOrganizations: Organization[] = [
@@ -28,6 +27,7 @@ export const mockOrganizations: Organization[] = [
     email: "bj4z@edu.cn",
     status: "active",
     createdAt: "2024-06-01",
+    tags: ["示范校", "重点合作"],
   },
   {
     id: "org-2",
@@ -41,6 +41,7 @@ export const mockOrganizations: Organization[] = [
     email: "shsyxx@edu.cn",
     status: "active",
     createdAt: "2024-06-15",
+    tags: ["示范校"],
   },
   {
     id: "org-3",
@@ -54,6 +55,7 @@ export const mockOrganizations: Organization[] = [
     email: "gzfls@edu.cn",
     status: "active",
     createdAt: "2024-07-01",
+    tags: ["重点合作"],
   },
   {
     id: "org-4",
@@ -67,6 +69,7 @@ export const mockOrganizations: Organization[] = [
     email: "sznssy@edu.cn",
     status: "active",
     createdAt: "2024-07-10",
+    tags: ["VIP机构", "示范校"],
   },
   {
     id: "org-5",
@@ -81,6 +84,7 @@ export const mockOrganizations: Organization[] = [
     status: "inactive",
     createdAt: "2024-08-01",
     note: "机构续费审核中",
+    tags: ["待跟进"],
   },
   {
     id: "org-6",
@@ -94,6 +98,7 @@ export const mockOrganizations: Organization[] = [
     email: "cdsq@edu.cn",
     status: "active",
     createdAt: "2024-08-15",
+    tags: ["重点合作"],
   },
   {
     id: "org-7",
@@ -107,6 +112,7 @@ export const mockOrganizations: Organization[] = [
     email: "whyz@edu.cn",
     status: "active",
     createdAt: "2024-05-20",
+    tags: ["示范校"],
   },
   {
     id: "org-8",
@@ -120,6 +126,7 @@ export const mockOrganizations: Organization[] = [
     email: "xajdfz@edu.cn",
     status: "active",
     createdAt: "2024-09-01",
+    tags: ["新开通"],
   },
   {
     id: "org-9",
@@ -133,6 +140,7 @@ export const mockOrganizations: Organization[] = [
     email: "hztsxx@edu.cn",
     status: "inactive",
     createdAt: "2024-10-01",
+    tags: ["待跟进", "试用中"],
   },
   {
     id: "org-10",
@@ -146,6 +154,7 @@ export const mockOrganizations: Organization[] = [
     email: "szgydez@edu.cn",
     status: "active",
     createdAt: "2024-09-05",
+    tags: ["新开通"],
   },
   {
     id: "org-11",
@@ -159,6 +168,7 @@ export const mockOrganizations: Organization[] = [
     email: "xmsszx@edu.cn",
     status: "active",
     createdAt: "2024-09-20",
+    tags: ["重点合作", "示范校"],
   },
   {
     id: "org-12",
@@ -172,5 +182,6 @@ export const mockOrganizations: Organization[] = [
     email: "bjjwpx@edu.cn",
     status: "active",
     createdAt: "2024-01-01",
+    tags: ["VIP机构", "重点合作"],
   },
 ];

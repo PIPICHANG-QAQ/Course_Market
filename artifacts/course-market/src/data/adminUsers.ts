@@ -12,6 +12,7 @@ export type AdminUser = {
   coursesCompleted: number;
   learningHours: number;
   orgId: string;
+  tags: string[];
 };
 
 export let mockAdminUsers: AdminUser[] = [
@@ -29,6 +30,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 8,
     learningHours: 42,
     orgId: "org-1",
+    tags: ["骨干教师", "活跃用户"],
   },
   {
     id: "user-2",
@@ -44,6 +46,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 14,
     learningHours: 86,
     orgId: "org-12",
+    tags: ["课程顾问"],
   },
   {
     id: "user-3",
@@ -59,6 +62,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 5,
     learningHours: 28,
     orgId: "org-2",
+    tags: ["新手教师", "班主任"],
   },
   {
     id: "user-4",
@@ -74,6 +78,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 3,
     learningHours: 15,
     orgId: "org-3",
+    tags: ["新手教师"],
   },
   {
     id: "user-5",
@@ -89,6 +94,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 11,
     learningHours: 63,
     orgId: "org-4",
+    tags: ["骨干教师", "活跃用户"],
   },
   {
     id: "user-6",
@@ -104,6 +110,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 1,
     learningHours: 4,
     orgId: "org-5",
+    tags: ["待联系"],
   },
   {
     id: "user-7",
@@ -119,6 +126,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 6,
     learningHours: 31,
     orgId: "org-6",
+    tags: ["骨干教师"],
   },
   {
     id: "user-8",
@@ -134,6 +142,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 9,
     learningHours: 55,
     orgId: "org-7",
+    tags: ["骨干教师", "班主任"],
   },
   {
     id: "user-9",
@@ -149,6 +158,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 2,
     learningHours: 9,
     orgId: "org-8",
+    tags: ["新手教师"],
   },
   {
     id: "user-10",
@@ -164,6 +174,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 4,
     learningHours: 22,
     orgId: "org-9",
+    tags: ["待联系"],
   },
   {
     id: "user-11",
@@ -179,6 +190,7 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 7,
     learningHours: 38,
     orgId: "org-10",
+    tags: ["活跃用户"],
   },
   {
     id: "user-12",
@@ -194,5 +206,6 @@ export let mockAdminUsers: AdminUser[] = [
     coursesCompleted: 10,
     learningHours: 58,
     orgId: "org-11",
+    tags: ["骨干教师", "活跃用户"],
   },
 ];

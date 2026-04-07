@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { mockAdminUsers, AdminUser } from "@/data/adminUsers";
 import { mockOrganizations } from "@/data/adminOrgs";
+import { useDict } from "@/contexts/DictContext";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,9 +28,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const SUBJECTS = ["数学", "语文", "英语", "科学", "历史", "道德与法治", "信息技术", "美术", "综合"];
-const GRADES = ["小学", "初中", "高中", "全学段"];
-
 type UserForm = {
   name: string;
   email: string;
@@ -39,6 +37,7 @@ type UserForm = {
   gradeLevel: string;
   status: "active" | "inactive";
   orgId: string;
+  tags: string[];
 };
 
 const defaultForm: UserForm = {
@@ -50,6 +49,7 @@ const defaultForm: UserForm = {
   gradeLevel: "全学段",
   status: "active",
   orgId: "",
+  tags: [],
 };
 
 const AVATAR_PALETTE = [
@@ -66,6 +66,11 @@ const avatarColor = (id: string) => {
 };
 
 export default function AdminUsersPage() {
+  const { getEnabledItems } = useDict();
+  const subjectItems = getEnabledItems("SUBJECT");
+  const gradeItems = getEnabledItems("GRADE");
+  const userTagItems = getEnabledItems("USER_TAG");
+
   const [users, setUsers] = useState<AdminUser[]>(mockAdminUsers);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher">("all");
@@ -89,7 +94,11 @@ export default function AdminUsersPage() {
 
   const openCreate = () => {
     setEditTarget(null);
-    setForm(defaultForm);
+    setForm({
+      ...defaultForm,
+      subject: subjectItems[0]?.value ?? "综合",
+      gradeLevel: gradeItems[0]?.value ?? "全学段",
+    });
     setDialogOpen(true);
   };
 
@@ -105,6 +114,7 @@ export default function AdminUsersPage() {
       gradeLevel: u.gradeLevel,
       status: u.status,
       orgId: u.orgId,
+      tags: u.tags ?? [],
     });
     setDialogOpen(true);
   };
@@ -156,6 +166,13 @@ export default function AdminUsersPage() {
     if (drawerUser?.id === roleToggleTarget.id) setDrawerUser(d => d ? { ...d, role: newRole } : d);
     toast({ title: `已将 ${roleToggleTarget.name} 设为${newRole === "admin" ? "管理员" : "教师"}` });
     setRoleToggleTarget(null);
+  };
+
+  const toggleFormTag = (val: string) => {
+    setForm(f => ({
+      ...f,
+      tags: f.tags.includes(val) ? f.tags.filter(v => v !== val) : [...f.tags, val],
+    }));
   };
 
   const activeCount = users.filter(u => u.status === "active").length;
@@ -218,6 +235,7 @@ export default function AdminUsersPage() {
                 <TableHead className="pl-6">用户</TableHead>
                 <TableHead>所属机构</TableHead>
                 <TableHead>学科 / 学段</TableHead>
+                <TableHead>标签</TableHead>
                 <TableHead>角色</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead>注册日期</TableHead>
@@ -258,6 +276,22 @@ export default function AdminUsersPage() {
                     <TableCell>
                       <p className="text-sm text-slate-600">{u.subject}</p>
                       <p className="text-xs text-slate-400">{u.gradeLevel}</p>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {(u.tags ?? []).map(tag => {
+                          const item = userTagItems.find(i => i.value === tag);
+                          return (
+                            <span
+                              key={tag}
+                              className="text-[10px] px-1.5 py-0.5 rounded-full font-medium text-white"
+                              style={{ backgroundColor: item?.color ?? "#64748b" }}
+                            >
+                              {tag}
+                            </span>
+                          );
+                        })}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -302,7 +336,7 @@ export default function AdminUsersPage() {
               })}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={8} className="text-center py-12 text-slate-400">
                     未找到相关用户
                   </TableCell>
                 </TableRow>
@@ -376,6 +410,29 @@ export default function AdminUsersPage() {
                       <p className="text-xs text-indigo-400">小时</p>
                     </div>
                   </div>
+
+                  {/* Tags */}
+                  {(drawerUser.tags ?? []).length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+                        <Tag className="h-3 w-3" />用户标签
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(drawerUser.tags ?? []).map(tag => {
+                          const item = userTagItems.find(i => i.value === tag);
+                          return (
+                            <span
+                              key={tag}
+                              className="text-xs px-2.5 py-0.5 rounded-full font-medium text-white"
+                              style={{ backgroundColor: item?.color ?? "#64748b" }}
+                            >
+                              {tag}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Basic info */}
                   <div className="space-y-2">
@@ -479,7 +536,7 @@ export default function AdminUsersPage() {
                 value={form.subject}
                 onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
               >
-                {SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}
+                {subjectItems.map(s => <option key={s.id} value={s.value}>{s.label}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -489,9 +546,38 @@ export default function AdminUsersPage() {
                 value={form.gradeLevel}
                 onChange={e => setForm(f => ({ ...f, gradeLevel: e.target.value }))}
               >
-                {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
+                {gradeItems.map(g => <option key={g.id} value={g.value}>{g.label}</option>)}
               </select>
             </div>
+            {userTagItems.length > 0 && (
+              <div className="sm:col-span-2 space-y-2">
+                <Label className="flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-slate-400" />
+                  用户标签
+                </Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {userTagItems.map(t => {
+                    const selected = form.tags.includes(t.value);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => toggleFormTag(t.value)}
+                        className={cn(
+                          "text-xs px-2.5 py-1 rounded-full border font-medium transition-all",
+                          selected
+                            ? "border-transparent text-white shadow-sm"
+                            : "border-slate-200 text-slate-500 hover:border-slate-300 bg-white"
+                        )}
+                        style={selected ? { backgroundColor: t.color ?? "#3b82f6" } : undefined}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter className="pt-2">
             <DialogClose asChild>

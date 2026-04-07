@@ -29,6 +29,7 @@ export const defaultDictGroups: DictGroup[] = [
   { id: "g1", name: "课程分类字典", description: "课程管理相关的分类与枚举配置", sort: 1 },
   { id: "g2", name: "用户相关字典", description: "用户角色、状态等枚举配置", sort: 2 },
   { id: "g3", name: "通用枚举字典", description: "跨模块通用枚举配置", sort: 3 },
+  { id: "g4", name: "机构相关字典", description: "机构类型、标签等枚举配置", sort: 4 },
 ];
 
 export const defaultDicts: Dict[] = [
@@ -38,7 +39,7 @@ export const defaultDicts: Dict[] = [
     name: "学科分类",
     code: "SUBJECT",
     description: "课程所属学科",
-    usedIn: ["课程管理", "专题管理", "前台筛选"],
+    usedIn: ["课程管理", "专题管理", "前台筛选", "用户管理"],
     items: [
       { id: "d1i1", label: "数学", value: "数学", sort: 1, enabled: true, color: "#3b82f6" },
       { id: "d1i2", label: "语文", value: "语文", sort: 2, enabled: true, color: "#ef4444" },
@@ -57,7 +58,7 @@ export const defaultDicts: Dict[] = [
     name: "学段分类",
     code: "GRADE",
     description: "课程适用学段",
-    usedIn: ["课程管理", "专题管理", "前台筛选"],
+    usedIn: ["课程管理", "专题管理", "前台筛选", "用户管理"],
     items: [
       { id: "d2i1", label: "小学", value: "小学", sort: 1, enabled: true },
       { id: "d2i2", label: "初中", value: "初中", sort: 2, enabled: true },
@@ -161,6 +162,56 @@ export const defaultDicts: Dict[] = [
       { id: "d9i1", label: "视频", value: "video", sort: 1, enabled: true },
       { id: "d9i2", label: "图文", value: "article", sort: 2, enabled: true },
       { id: "d9i3", label: "测验", value: "quiz", sort: 3, enabled: true },
+    ],
+  },
+  {
+    id: "d10",
+    groupId: "g4",
+    name: "机构类型",
+    code: "ORG_TYPE",
+    description: "机构/学校的办学类型",
+    usedIn: ["机构管理"],
+    items: [
+      { id: "d10i1", label: "小学", value: "小学", sort: 1, enabled: true },
+      { id: "d10i2", label: "初中", value: "初中", sort: 2, enabled: true },
+      { id: "d10i3", label: "高中", value: "高中", sort: 3, enabled: true },
+      { id: "d10i4", label: "完全中学", value: "完全中学", sort: 4, enabled: true },
+      { id: "d10i5", label: "九年一贯制", value: "九年一贯制", sort: 5, enabled: true },
+      { id: "d10i6", label: "职业学校", value: "职业学校", sort: 6, enabled: true },
+      { id: "d10i7", label: "教育机构", value: "教育机构", sort: 7, enabled: true },
+      { id: "d10i8", label: "其他", value: "其他", sort: 8, enabled: true },
+    ],
+  },
+  {
+    id: "d11",
+    groupId: "g4",
+    name: "机构标签",
+    code: "ORG_TAG",
+    description: "机构运营与管理标签，支持多选",
+    usedIn: ["机构管理"],
+    items: [
+      { id: "d11i1", label: "示范校", value: "示范校", sort: 1, enabled: true, color: "#2563eb" },
+      { id: "d11i2", label: "重点合作", value: "重点合作", sort: 2, enabled: true, color: "#7c3aed" },
+      { id: "d11i3", label: "待跟进", value: "待跟进", sort: 3, enabled: true, color: "#d97706" },
+      { id: "d11i4", label: "新开通", value: "新开通", sort: 4, enabled: true, color: "#059669" },
+      { id: "d11i5", label: "VIP机构", value: "VIP机构", sort: 5, enabled: true, color: "#dc2626" },
+      { id: "d11i6", label: "试用中", value: "试用中", sort: 6, enabled: true, color: "#64748b" },
+    ],
+  },
+  {
+    id: "d12",
+    groupId: "g2",
+    name: "用户标签",
+    code: "USER_TAG",
+    description: "用户运营与管理标签，支持多选",
+    usedIn: ["用户管理"],
+    items: [
+      { id: "d12i1", label: "骨干教师", value: "骨干教师", sort: 1, enabled: true, color: "#2563eb" },
+      { id: "d12i2", label: "新手教师", value: "新手教师", sort: 2, enabled: true, color: "#059669" },
+      { id: "d12i3", label: "活跃用户", value: "活跃用户", sort: 3, enabled: true, color: "#7c3aed" },
+      { id: "d12i4", label: "课程顾问", value: "课程顾问", sort: 4, enabled: true, color: "#d97706" },
+      { id: "d12i5", label: "班主任", value: "班主任", sort: 5, enabled: true, color: "#0891b2" },
+      { id: "d12i6", label: "待联系", value: "待联系", sort: 6, enabled: true, color: "#64748b" },
     ],
   },
 ];

@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { mockOrganizations, Organization, OrgType } from "@/data/adminOrgs";
+import { mockOrganizations, Organization } from "@/data/adminOrgs";
 import { mockAdminUsers } from "@/data/adminUsers";
+import { useDict } from "@/contexts/DictContext";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -23,22 +24,20 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   Plus, Search, Building2, MapPin, Phone, Mail, Users,
-  ChevronRight, Pencil, Trash2, CheckCircle2, XCircle, Eye,
+  Pencil, Trash2, CheckCircle2, XCircle, Eye, Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ORG_TYPES: OrgType[] = ["小学", "初中", "高中", "完全中学", "九年一贯制", "职业学校", "教育机构", "其他"];
-
-const TYPE_COLORS: Record<OrgType, string> = {
-  小学: "bg-sky-100 text-sky-700",
-  初中: "bg-blue-100 text-blue-700",
-  高中: "bg-indigo-100 text-indigo-700",
-  完全中学: "bg-violet-100 text-violet-700",
-  九年一贯制: "bg-purple-100 text-purple-700",
-  职业学校: "bg-amber-100 text-amber-700",
-  教育机构: "bg-emerald-100 text-emerald-700",
-  其他: "bg-slate-100 text-slate-600",
-};
+const ORG_TYPE_PALETTE = [
+  "bg-sky-100 text-sky-700",
+  "bg-blue-100 text-blue-700",
+  "bg-indigo-100 text-indigo-700",
+  "bg-violet-100 text-violet-700",
+  "bg-purple-100 text-purple-700",
+  "bg-amber-100 text-amber-700",
+  "bg-emerald-100 text-emerald-700",
+  "bg-slate-100 text-slate-600",
+];
 
 const ORG_GRAD_COLORS = [
   "from-blue-500 to-indigo-600",
@@ -51,7 +50,7 @@ const ORG_GRAD_COLORS = [
 
 const orgGradient = (id: string) => {
   const idx = parseInt(id.replace("org-", ""), 10) % ORG_GRAD_COLORS.length;
-  return ORG_GRAD_COLORS[idx];
+  return ORG_GRAD_COLORS[isNaN(idx) ? 0 : idx];
 };
 
 type OrgForm = Omit<Organization, "id" | "createdAt">;
@@ -67,13 +66,23 @@ const defaultForm: OrgForm = {
   email: "",
   status: "active",
   note: "",
+  tags: [],
 };
 
 export default function AdminOrganizationsPage() {
+  const { getEnabledItems } = useDict();
+  const orgTypeItems = getEnabledItems("ORG_TYPE");
+  const orgTagItems = getEnabledItems("ORG_TAG");
+
+  const getTypeColor = (type: string) => {
+    const idx = orgTypeItems.findIndex(i => i.value === type);
+    return ORG_TYPE_PALETTE[idx >= 0 ? idx % ORG_TYPE_PALETTE.length : 7];
+  };
+
   const [orgs, setOrgs] = useState<Organization[]>(mockOrganizations);
-  const [allUsers, setAllUsers] = useState(mockAdminUsers);
+  const [allUsers] = useState(mockAdminUsers);
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<OrgType | "全部">("全部");
+  const [typeFilter, setTypeFilter] = useState<string>("全部");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [drawerOrg, setDrawerOrg] = useState<Organization | null>(null);
   const [editTarget, setEditTarget] = useState<Organization | null>(null);
@@ -94,7 +103,7 @@ export default function AdminOrganizationsPage() {
 
   const openCreate = () => {
     setEditTarget(null);
-    setForm(defaultForm);
+    setForm({ ...defaultForm, type: orgTypeItems[0]?.value ?? "完全中学" });
     setDialogOpen(true);
   };
 
@@ -143,6 +152,13 @@ export default function AdminOrganizationsPage() {
     toast({ title: next === "active" ? `${org.name} 已启用` : `${org.name} 已停用` });
   };
 
+  const toggleFormTag = (val: string) => {
+    setForm(f => ({
+      ...f,
+      tags: f.tags.includes(val) ? f.tags.filter(v => v !== val) : [...f.tags, val],
+    }));
+  };
+
   const activeCount = orgs.filter(o => o.status === "active").length;
 
   return (
@@ -176,15 +192,23 @@ export default function AdminOrganizationsPage() {
               />
             </div>
             <div className="flex gap-1.5 flex-wrap">
-              {(["全部", "小学", "初中", "高中", "完全中学", "九年一贯制", "职业学校", "教育机构"] as const).map(t => (
+              <Button
+                variant={typeFilter === "全部" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setTypeFilter("全部")}
+                className="text-xs"
+              >
+                全部
+              </Button>
+              {orgTypeItems.map(t => (
                 <Button
-                  key={t}
-                  variant={typeFilter === t ? "default" : "outline"}
+                  key={t.id}
+                  variant={typeFilter === t.value ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setTypeFilter(t)}
+                  onClick={() => setTypeFilter(t.value)}
                   className="text-xs"
                 >
-                  {t}
+                  {t.label}
                 </Button>
               ))}
               <Button
@@ -204,6 +228,7 @@ export default function AdminOrganizationsPage() {
               <TableRow className="bg-slate-50 hover:bg-slate-50">
                 <TableHead className="pl-6">机构</TableHead>
                 <TableHead>类型</TableHead>
+                <TableHead>标签</TableHead>
                 <TableHead>所在地</TableHead>
                 <TableHead>联系人</TableHead>
                 <TableHead>用户数</TableHead>
@@ -231,9 +256,25 @@ export default function AdminOrganizationsPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", TYPE_COLORS[org.type])}>
+                    <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", getTypeColor(org.type))}>
                       {org.type}
                     </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {org.tags.map(tag => {
+                        const item = orgTagItems.find(i => i.value === tag);
+                        return (
+                          <span
+                            key={tag}
+                            className="text-[10px] px-1.5 py-0.5 rounded-full font-medium text-white"
+                            style={{ backgroundColor: item?.color ?? "#64748b" }}
+                          >
+                            {tag}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </TableCell>
                   <TableCell className="text-sm text-slate-600">
                     {org.province} · {org.city}
@@ -278,7 +319,7 @@ export default function AdminOrganizationsPage() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={9} className="text-center py-12 text-slate-400">
                     未找到相关机构
                   </TableCell>
                 </TableRow>
@@ -302,7 +343,7 @@ export default function AdminOrganizationsPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <SheetTitle className="text-lg font-bold text-slate-900 leading-tight">{drawerOrg.name}</SheetTitle>
-                      <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium mt-1 inline-block", TYPE_COLORS[drawerOrg.type])}>
+                      <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium mt-1 inline-block", getTypeColor(drawerOrg.type))}>
                         {drawerOrg.type}
                       </span>
                     </div>
@@ -326,6 +367,29 @@ export default function AdminOrganizationsPage() {
                       <Pencil className="h-3.5 w-3.5" />编辑
                     </Button>
                   </div>
+
+                  {/* Tags */}
+                  {drawerOrg.tags.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+                        <Tag className="h-3 w-3" />标签
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {drawerOrg.tags.map(tag => {
+                          const item = orgTagItems.find(i => i.value === tag);
+                          return (
+                            <span
+                              key={tag}
+                              className="text-xs px-2.5 py-0.5 rounded-full font-medium text-white"
+                              style={{ backgroundColor: item?.color ?? "#64748b" }}
+                            >
+                              {tag}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Contact info */}
                   <div className="space-y-2.5">
@@ -416,9 +480,9 @@ export default function AdminOrganizationsPage() {
               <select
                 className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
                 value={form.type}
-                onChange={e => setForm(f => ({ ...f, type: e.target.value as OrgType }))}
+                onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
               >
-                {ORG_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                {orgTypeItems.map(t => <option key={t.id} value={t.value}>{t.label}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -460,6 +524,35 @@ export default function AdminOrganizationsPage() {
               <Label>备注</Label>
               <Input value={form.note ?? ""} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="可选备注说明" />
             </div>
+            {orgTagItems.length > 0 && (
+              <div className="sm:col-span-2 space-y-2">
+                <Label className="flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-slate-400" />
+                  机构标签
+                </Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {orgTagItems.map(t => {
+                    const selected = form.tags.includes(t.value);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => toggleFormTag(t.value)}
+                        className={cn(
+                          "text-xs px-2.5 py-1 rounded-full border font-medium transition-all",
+                          selected
+                            ? "border-transparent text-white shadow-sm"
+                            : "border-slate-200 text-slate-500 hover:border-slate-300 bg-white"
+                        )}
+                        style={selected ? { backgroundColor: t.color ?? "#3b82f6" } : undefined}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter className="pt-2">
             <DialogClose asChild>
