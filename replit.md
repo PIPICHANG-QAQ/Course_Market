@@ -28,23 +28,28 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Accounts**:
   - Teacher: `teacher@edu.cn` / `123456`
   - Admin: `admin@edu.cn` / `123456`
+- **State management**: `LearningContext` (localStorage-persisted enrollment, progress, favorites, certificates)
+- **Initial demo records**: c1=65%, c3=100%, c6=30%, c14=100% complete; c3 & c14 have earned certificates
 - **Frontend Pages**:
   - `/login` — Login with quick-fill demo buttons
   - `/home` — Hero banner, recommended courses, hot series, subject categories, continue learning
   - `/courses` — Course list with multi-dimensional filtering (grade/subject/type/tags) + search
-  - `/courses/:id` — Course detail with video placeholder, 能力包资源 (asset cards), lesson list, related courses
+  - `/courses/:id` — **Udemy-style** course detail: dark slate hero, rating/enrollment stats, enroll flow, curriculum accordion sidebar, active lecture player, mark-complete button, materials download, tabbed content (概述/大纲目录/讲师简介)
+  - `/certificate/:id` — Printable certificate page (only accessible if course is 100% complete and certificate enabled)
   - `/series` — Series/topic list
   - `/series/:id` — Series detail with learning roadmap
-  - `/my-learning` — Learning history (in-progress, favorites, completed) with stats
+  - `/my-learning` — 4-tab learning hub: 学习中 (progress bars), 已完成, 我的证书, 已收藏; with 4 stat cards
   - `/profile` — User profile and stats
 - **Admin Pages** (admin role only, separate AdminLayout with dark sidebar):
   - `/admin` → redirects to `/admin/overview`
   - `/admin/overview` — Dashboard with stat cards, top courses list, subject distribution
-  - `/admin/courses` — Course CRUD (create, edit, delete) with search and table; in-memory state
+  - `/admin/courses` — Course list with 4 stat cards, 章节/讲次 column; links to editor
+  - `/admin/courses/:id` — **3-tab course editor**: 基本信息 (metadata form), 课程大纲 (sections/lectures accordion with video+materials upload simulation), 结业证书 (certificate settings)
   - `/admin/series` — Series CRUD with course selection, in-memory state
   - `/admin/users` — User management with role/status toggle, filter, CRUD; 12 mock users
-  - `/admin/reports` — 3 recharts charts: bar (monthly trends), pie (subject distribution), horizontal bar (top courses); plus course type breakdown
-- **Key components**: `CourseCard`, `SeriesCard`, `AssetCard`, `LessonList`, `FilterSidebar`, `Navbar`, `Layout`, `AdminLayout` (dark sidebar with 5 nav items)
+  - `/admin/reports` — 3 recharts charts: bar (monthly trends), pie (subject distribution), horizontal bar (top courses)
+- **Data model**: Course has `sections[]` → `lectures[]` → `materials[]`; `certificate` object; `whatYouLearn`, `requirements`, `targetAudience`, `instructorBio`
+- **Key components**: `CourseCard`, `SeriesCard`, `FilterSidebar`, `Navbar`, `Layout`, `AdminLayout`
 
 ### API Server (`artifacts/api-server`)
 - **Type**: Express 5 backend

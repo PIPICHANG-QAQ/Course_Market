@@ -1,24 +1,30 @@
-import { mockCourses, mockLearningRecords } from "@/data/mockData";
+import { Link } from "react-router-dom";
+import { mockCourses } from "@/data/mockData";
+import { useLearning } from "@/contexts/LearningContext";
 import { CourseCard } from "@/components/cards/CourseCard";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BookOpen, CheckCircle, Clock, Heart } from "lucide-react";
+import { BookOpen, CheckCircle, Clock, Heart, Award, GraduationCap, Play } from "lucide-react";
 
 export default function MyLearningPage() {
-  const inProgressRecords = mockLearningRecords.filter(r => !r.isCompleted && r.progress > 0);
-  const completedRecords = mockLearningRecords.filter(r => r.isCompleted);
-  const favoritedRecords = mockLearningRecords.filter(r => r.isFavorited);
+  const { records } = useLearning();
 
-  const getCourses = (records: typeof mockLearningRecords) => 
-    records.map(r => ({
-      course: mockCourses.find(c => c.id === r.courseId)!,
-      progress: r.progress,
-      isFavorited: r.isFavorited
-    })).filter(item => item.course);
+  const inProgressRecords = records.filter(r => !r.isCompleted && r.progress > 0);
+  const completedRecords = records.filter(r => r.isCompleted);
+  const favoritedRecords = records.filter(r => r.isFavorited);
+
+  const getCourse = (courseId: string) => mockCourses.find(c => c.id === courseId);
+
+  const certificateCourses = completedRecords
+    .map(r => ({ record: r, course: getCourse(r.courseId) }))
+    .filter(x => x.course?.certificate.enabled);
 
   return (
     <div className="container mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold text-foreground mb-8">我的学习</h1>
-      
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
         <div className="bg-card p-6 rounded-xl border border-border/50 shadow-sm text-center">
           <Clock className="w-6 h-6 text-primary mx-auto mb-2 opacity-80" />
@@ -36,9 +42,9 @@ export default function MyLearningPage() {
           <div className="text-sm text-muted-foreground">已完成课程</div>
         </div>
         <div className="bg-card p-6 rounded-xl border border-border/50 shadow-sm text-center">
-          <Heart className="w-6 h-6 text-rose-500 mx-auto mb-2 opacity-80" />
-          <div className="text-3xl font-bold text-foreground mb-1">{favoritedRecords.length}</div>
-          <div className="text-sm text-muted-foreground">收藏课程</div>
+          <Award className="w-6 h-6 text-amber-500 mx-auto mb-2 opacity-80" />
+          <div className="text-3xl font-bold text-foreground mb-1">{certificateCourses.length}</div>
+          <div className="text-sm text-muted-foreground">获得证书</div>
         </div>
       </div>
 
@@ -47,36 +53,155 @@ export default function MyLearningPage() {
           <TabsTrigger value="in-progress" className="rounded-none py-3 px-6 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none font-medium">
             学习中 ({inProgressRecords.length})
           </TabsTrigger>
-          <TabsTrigger value="favorited" className="rounded-none py-3 px-6 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none font-medium">
-            已收藏 ({favoritedRecords.length})
-          </TabsTrigger>
           <TabsTrigger value="completed" className="rounded-none py-3 px-6 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none font-medium">
             已完成 ({completedRecords.length})
           </TabsTrigger>
+          <TabsTrigger value="certificates" className="rounded-none py-3 px-6 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none font-medium">
+            我的证书 ({certificateCourses.length})
+          </TabsTrigger>
+          <TabsTrigger value="favorited" className="rounded-none py-3 px-6 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none font-medium">
+            已收藏 ({favoritedRecords.length})
+          </TabsTrigger>
         </TabsList>
-        
+
         <TabsContent value="in-progress">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {getCourses(inProgressRecords).map(({course, progress, isFavorited}) => (
-              <CourseCard key={course.id} course={course} progress={progress} isFavorited={isFavorited} />
-            ))}
-          </div>
-        </TabsContent>
-        
-        <TabsContent value="favorited">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {getCourses(favoritedRecords).map(({course, progress, isFavorited}) => (
-              <CourseCard key={course.id} course={course} progress={progress} isFavorited={isFavorited} />
-            ))}
-          </div>
+          {inProgressRecords.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="font-medium">还没有正在学习的课程</p>
+              <Button asChild className="mt-4"><Link to="/courses">浏览课程</Link></Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {inProgressRecords.map(r => {
+                const course = getCourse(r.courseId);
+                if (!course) return null;
+                return (
+                  <div key={r.courseId} className="relative group">
+                    <Link to={`/courses/${course.id}`}>
+                      <div className="bg-card border border-border/50 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
+                        <div className={`h-28 ${course.coverGradient} relative flex items-center justify-center`}>
+                          <div className="absolute inset-0 bg-black/20" />
+                          <div className="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center z-10 group-hover:scale-110 transition-transform">
+                            <Play className="h-5 w-5 ml-0.5 fill-white" />
+                          </div>
+                        </div>
+                        <div className="p-4">
+                          <h3 className="font-semibold text-sm line-clamp-2 mb-1">{course.title}</h3>
+                          <p className="text-xs text-muted-foreground mb-3">{course.instructor}</p>
+                          <div className="space-y-1.5">
+                            <div className="flex justify-between text-xs">
+                              <span className="text-muted-foreground">进度</span>
+                              <span className="text-primary font-medium">{r.progress}%</span>
+                            </div>
+                            <Progress value={r.progress} className="h-1.5" />
+                            <p className="text-xs text-muted-foreground">{r.completedLectureIds.length} / {course.sections.reduce((a, s) => a + s.lectures.length, 0)} 讲次</p>
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="completed">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {getCourses(completedRecords).map(({course, progress, isFavorited}) => (
-              <CourseCard key={course.id} course={course} progress={progress} isFavorited={isFavorited} />
-            ))}
-          </div>
+          {completedRecords.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <CheckCircle className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="font-medium">还没有完成的课程</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {completedRecords.map(r => {
+                const course = getCourse(r.courseId);
+                if (!course) return null;
+                return (
+                  <div key={r.courseId} className="relative">
+                    <Link to={`/courses/${course.id}`}>
+                      <div className="bg-card border border-border/50 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
+                        <div className={`h-28 ${course.coverGradient} relative flex items-center justify-center`}>
+                          <div className="absolute inset-0 bg-black/20" />
+                          <div className="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center z-10">
+                            <CheckCircle className="h-5 w-5 fill-white text-white" />
+                          </div>
+                          <Badge className="absolute top-2 right-2 bg-emerald-500 text-white text-xs border-none">已完成</Badge>
+                        </div>
+                        <div className="p-4">
+                          <h3 className="font-semibold text-sm line-clamp-2 mb-1">{course.title}</h3>
+                          <p className="text-xs text-muted-foreground mb-3">{course.instructor}</p>
+                          <Progress value={100} className="h-1.5" />
+                        </div>
+                      </div>
+                    </Link>
+                    {course.certificate.enabled && (
+                      <div className="mt-2">
+                        <Link to={`/certificate/${course.id}`}>
+                          <Button size="sm" variant="outline" className="w-full gap-1.5 text-xs border-amber-200 text-amber-700 hover:bg-amber-50">
+                            <Award className="h-3.5 w-3.5" />查看证书
+                          </Button>
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="certificates">
+          {certificateCourses.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <Award className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="font-medium">还没有获得证书</p>
+              <p className="text-sm mt-1">完成课程后即可获得结业证书</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {certificateCourses.map(({ course }) => {
+                if (!course) return null;
+                return (
+                  <Link key={course.id} to={`/certificate/${course.id}`}>
+                    <div className="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-xl p-5 hover:shadow-md transition-shadow cursor-pointer">
+                      <div className="flex items-start gap-3">
+                        <div className="bg-amber-100 p-3 rounded-xl">
+                          <Award className="h-7 w-7 text-amber-600" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-amber-900 text-sm">{course.certificate.title || course.title}</p>
+                          <p className="text-xs text-amber-700 mt-1">{course.instructor}</p>
+                          <div className="flex items-center gap-1.5 mt-2">
+                            <GraduationCap className="h-3.5 w-3.5 text-amber-500" />
+                            <span className="text-xs text-amber-600">点击查看证书</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="favorited">
+          {favoritedRecords.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <Heart className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="font-medium">还没有收藏的课程</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {favoritedRecords.map(r => {
+                const course = getCourse(r.courseId);
+                if (!course) return null;
+                return <CourseCard key={r.courseId} course={course} progress={r.progress} isFavorited />;
+              })}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

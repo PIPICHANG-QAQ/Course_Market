@@ -1,22 +1,33 @@
+import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { mockCourses, mockLearningRecords } from "@/data/mockData";
-import { useAuth } from "@/contexts/AuthContext";
+import { mockCourses } from "@/data/mockData";
+import { useLearning } from "@/contexts/LearningContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Play, Star, Clock, BookOpen, Heart, Layers, GraduationCap, PackageOpen, LayoutTemplate } from "lucide-react";
-import { LessonList } from "@/components/LessonList";
-import { AssetCard } from "@/components/cards/AssetCard";
+import {
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger
+} from "@/components/ui/accordion";
+import {
+  Play, Star, Clock, BookOpen, Heart, GraduationCap, Award, Check,
+  CheckCircle2, Lock, Users, ChevronLeft, FileText, Download, Target,
+  Layers,
+} from "lucide-react";
 import { CourseCard } from "@/components/cards/CourseCard";
+import { useToast } from "@/hooks/use-toast";
+
+const levelLabels: Record<string, string> = {
+  beginner: "入门级", intermediate: "进阶级", advanced: "高级", all: "全适用",
+};
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { toast } = useToast();
+  const { isEnrolled, getRecord, enroll, toggleFavorite, completeLecture, hasCertificate } = useLearning();
 
   const course = mockCourses.find(c => c.id === id);
-  const record = mockLearningRecords.find(r => r.courseId === id);
+  const [activeLectureId, setActiveLectureId] = useState<string | null>(null);
 
   if (!course) {
     return (
@@ -27,186 +38,363 @@ export default function CourseDetailPage() {
     );
   }
 
+  const record = getRecord(course.id);
+  const enrolled = isEnrolled(course.id);
+  const hasCert = hasCertificate(course.id);
   const relatedCourses = mockCourses.filter(c => course.relatedCourseIds.includes(c.id));
 
+  const allLectures = course.sections.flatMap(s => s.lectures);
+  const totalLectures = allLectures.length;
+  const activeLecture = activeLectureId
+    ? allLectures.find(l => l.id === activeLectureId)
+    : allLectures[0];
+  const activeSection = activeLecture
+    ? course.sections.find(s => s.lectures.some(l => l.id === activeLecture.id))
+    : course.sections[0];
+
+  const isCompleted = (lId: string) => record?.completedLectureIds.includes(lId) ?? false;
+
+  const handleEnroll = () => {
+    enroll(course.id);
+    toast({ title: "已成功报名，开始学习吧！" });
+    if (allLectures[0]) setActiveLectureId(allLectures[0].id);
+  };
+
+  const handleMarkComplete = () => {
+    if (!activeLecture || !enrolled) return;
+    completeLecture(course.id, activeLecture.id, totalLectures);
+    const next = allLectures[allLectures.indexOf(activeLecture) + 1];
+    if (next) setActiveLectureId(next.id);
+    toast({ title: "讲次已完成！" });
+  };
+
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
-      <div className="w-full lg:w-[65%] space-y-8 min-w-0">
-
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2 mb-2">
-            <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20 border-none">{course.subject}</Badge>
-            <Badge variant="secondary" className="bg-muted text-muted-foreground border-none">{course.gradeLevel}</Badge>
-            <Badge variant="secondary" className="bg-muted text-muted-foreground border-none">{course.courseType}</Badge>
+    <div className="min-h-screen bg-background">
+      <div className="bg-slate-900 text-white">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+          <div className="flex items-center gap-2 text-slate-400 text-sm mb-4">
+            <Link to="/courses" className="hover:text-white flex items-center gap-1">
+              <ChevronLeft className="h-4 w-4" />课程广场
+            </Link>
+            <span>/</span>
+            <span className="text-white truncate">{course.title}</span>
           </div>
-          <h1 className="text-3xl font-bold text-foreground leading-tight tracking-tight">{course.title}</h1>
-          <p className="text-lg text-muted-foreground">{course.description}</p>
-          <div className="flex items-center gap-3 text-sm text-foreground pt-2">
-            <div className="font-semibold">{course.instructor}</div>
-            <div className="w-1 h-1 rounded-full bg-border"></div>
-            <div className="text-muted-foreground">{course.instructorTitle}</div>
-          </div>
-        </div>
-
-        <div className={`w-full aspect-video rounded-xl overflow-hidden relative shadow-lg ${course.coverGradient} flex flex-col items-center justify-center text-white group cursor-pointer`}>
-          <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors"></div>
-          <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center relative z-10 group-hover:scale-110 transition-transform">
-            <Play className="h-8 w-8 ml-1 fill-white" />
-          </div>
-          <span className="absolute bottom-4 right-4 bg-black/60 px-2 py-1 rounded text-xs backdrop-blur-sm z-10 font-mono">
-            {course.duration}
-          </span>
-        </div>
-
-        <Tabs defaultValue="assets" className="w-full">
-          <TabsList className="w-full justify-start border-b border-border/50 rounded-none bg-transparent h-auto p-0 mb-6">
-            <TabsTrigger value="assets" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-6 text-base font-medium">配套能力包</TabsTrigger>
-            <TabsTrigger value="catalog" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-6 text-base font-medium">课程目录</TabsTrigger>
-            <TabsTrigger value="guide" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-6 text-base font-medium">教学应用</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="assets" className="mt-0">
-            <div className="bg-primary/5 border border-primary/10 rounded-xl p-6 sm:p-8">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="bg-primary/10 p-2 rounded-lg">
-                  <PackageOpen className="h-6 w-6 text-primary" />
+          <div className="flex flex-col lg:flex-row gap-8 lg:gap-16">
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap gap-2 mb-3">
+                <Badge className="bg-primary/80 text-white border-none text-xs">{course.subject}</Badge>
+                <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{course.gradeLevel}</Badge>
+                <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{course.courseType}</Badge>
+                <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{levelLabels[course.level]}</Badge>
+              </div>
+              <h1 className="text-2xl lg:text-3xl font-bold leading-tight mb-3">{course.title}</h1>
+              <p className="text-slate-300 text-base leading-relaxed mb-4">{course.description}</p>
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                <div className="flex items-center gap-1.5">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  <span className="font-bold text-amber-400">{course.rating}</span>
+                  <span className="text-slate-400">({course.ratingCount.toLocaleString()} 条评价)</span>
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold text-foreground">完整能力包资源</h3>
-                  <p className="text-sm text-muted-foreground mt-1">包含教案、课件、提示词等 {course.assets.length} 份核心教学资料</p>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <Users className="h-4 w-4" />
+                  <span>{course.enrollCount.toLocaleString()} 人已报名</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <Clock className="h-4 w-4" />
+                  <span>{course.duration}</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <BookOpen className="h-4 w-4" />
+                  <span>{totalLectures} 讲次</span>
                 </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {course.assets.map(asset => (
-                  <AssetCard key={asset.id} asset={asset} />
-                ))}
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="catalog" className="mt-0 space-y-6">
-            <div className="bg-card border border-border/50 rounded-xl p-6">
-              <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-                <Layers className="h-5 w-5 text-primary" /> 课程目录
-              </h3>
-              <LessonList chapters={course.chapters} progress={record?.progress} />
-            </div>
-          </TabsContent>
-
-          <TabsContent value="guide" className="mt-0">
-            <div className="bg-card border border-border/50 rounded-xl p-6 sm:p-8 prose prose-slate dark:prose-invert max-w-none">
-              <h3 className="flex items-center gap-2 not-prose mb-6 text-lg font-bold text-foreground">
-                <LayoutTemplate className="h-5 w-5 text-primary" /> 教学应用说明
-              </h3>
-              <p>本课程的设计初衷是帮助教师快速将理念转化为课堂实践。为了达到最佳学习效果，建议您按照以下路径进行应用：</p>
-              <h4>1. 理论认知 (观看视频)</h4>
-              <p>在开始设计您的课堂之前，请先完整观看课程视频，重点理解核心概念与实施框架。您可以在观看过程中结合配套的<strong>《学习笔记导图》</strong>进行记录。</p>
-              <h4>2. 资源本地化 (修改配套资料)</h4>
-              <p>下载能力包中的<strong>教案模板</strong>和<strong>PPT课件</strong>。这些资料经过精心设计，留有充分的空白供您结合本班学生的实际情况进行修改和补充。</p>
-              <h4>3. 教学实施与评价 (使用评价工具)</h4>
-              <p>在课堂上实施时，请利用能力包提供的<strong>《学生探究手册》</strong>引导学生活动，并在课程结束时使用配套的<strong>《表现评价量表》</strong>对学生进行多维度的形成性评价。</p>
-            </div>
-          </TabsContent>
-        </Tabs>
-
-        {relatedCourses.length > 0 && (
-          <div className="pt-8 border-t border-border/50 mt-8">
-            <h3 className="text-xl font-bold text-foreground mb-6">相关推荐</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {relatedCourses.map(c => (
-                <CourseCard key={c.id} course={c} compact />
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="w-full lg:w-[35%] shrink-0">
-        <div className="sticky top-24 space-y-6">
-          <Card className="overflow-hidden border-border/50 shadow-md">
-            <div className={`h-32 ${course.coverGradient}`}></div>
-            <CardContent className="p-6 -mt-8 relative bg-card pt-8">
-              <div className="absolute top-0 right-6 -translate-y-1/2 w-16 h-16 bg-card rounded-full flex items-center justify-center border-4 border-card shadow-sm">
-                <GraduationCap className="h-8 w-8 text-primary" />
-              </div>
-
-              <div className="flex items-center gap-1 mb-6 text-sm font-medium">
-                <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
-                <span className="text-lg">{course.rating}</span>
-                <span className="text-muted-foreground font-normal ml-1">({course.ratingCount} 人已评)</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 mb-8">
-                <div className="bg-muted/50 p-3 rounded-lg text-center">
-                  <div className="text-muted-foreground text-xs mb-1">总时长</div>
-                  <div className="font-semibold text-foreground flex items-center justify-center gap-1">
-                    <Clock className="h-3.5 w-3.5" /> {course.duration}
-                  </div>
-                </div>
-                <div className="bg-muted/50 p-3 rounded-lg text-center">
-                  <div className="text-muted-foreground text-xs mb-1">课时数</div>
-                  <div className="font-semibold text-foreground flex items-center justify-center gap-1">
-                    <BookOpen className="h-3.5 w-3.5" /> {course.lessonCount}节
-                  </div>
-                </div>
-              </div>
-
-              {record ? (
-                <div className="space-y-4 mb-6">
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm font-medium">
-                      <span>学习进度</span>
-                      <span className="text-primary">{record.progress}%</span>
-                    </div>
-                    <Progress value={record.progress} className="h-2" />
-                  </div>
-                  <Button className="w-full h-12 text-base" size="lg">
-                    继续学习
-                  </Button>
-                </div>
-              ) : (
-                <Button className="w-full h-12 text-base mb-6" size="lg">
-                  加入学习
-                </Button>
-              )}
-
-              <Button variant="outline" className="w-full" onClick={(e) => e.preventDefault()}>
-                <Heart className={`mr-2 h-4 w-4 ${record?.isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
-                {record?.isFavorited ? '取消收藏' : '收藏课程'}
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/50">
-            <CardContent className="p-6">
-              <h3 className="font-semibold mb-4 text-foreground">授课讲师</h3>
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg shrink-0">
+              <div className="flex items-center gap-2 mt-4 text-sm text-slate-300">
+                <div className="w-7 h-7 rounded-full bg-primary/30 flex items-center justify-center text-primary font-bold text-xs">
                   {course.instructor.charAt(0)}
                 </div>
-                <div>
-                  <div className="font-semibold text-foreground">{course.instructor}</div>
-                  <div className="text-sm text-primary mb-2">{course.instructorTitle}</div>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    在教育领域深耕多年，致力于课程设计与教学法创新，主导并参与了多项省市级教育课题研究。
-                  </p>
+                <span className="font-medium text-white">{course.instructor}</span>
+                <span className="text-slate-400">{course.instructorTitle}</span>
+              </div>
+            </div>
+            <div className="lg:w-[340px] shrink-0">
+              <div className="bg-slate-800 rounded-xl overflow-hidden border border-slate-700 shadow-xl">
+                <div className={`${course.coverGradient} aspect-video flex items-center justify-center relative group cursor-pointer`}
+                  onClick={() => { if (enrolled && allLectures[0]) setActiveLectureId(allLectures[0].id); }}>
+                  <div className="absolute inset-0 bg-black/30 group-hover:bg-black/20 transition-colors" />
+                  <div className="w-16 h-16 rounded-full bg-white/25 backdrop-blur-md flex items-center justify-center relative z-10 group-hover:scale-110 transition-transform">
+                    <Play className="h-7 w-7 ml-1 fill-white" />
+                  </div>
+                  {allLectures.find(l => l.isFree) && (
+                    <div className="absolute bottom-3 left-3 bg-black/70 rounded px-2 py-0.5 text-xs z-10">免费试看</div>
+                  )}
+                </div>
+                <div className="p-5 space-y-4">
+                  {record && (
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs font-medium">
+                        <span className="text-slate-300">学习进度</span>
+                        <span className="text-primary">{record.progress}%</span>
+                      </div>
+                      <Progress value={record.progress} className="h-1.5 bg-slate-700" />
+                    </div>
+                  )}
+                  {enrolled ? (
+                    <Button className="w-full h-11" onClick={() => activeLecture && setActiveLectureId(activeLecture.id)}>
+                      <Play className="h-4 w-4 mr-2" />
+                      {record?.progress ? "继续学习" : "开始学习"}
+                    </Button>
+                  ) : (
+                    <Button className="w-full h-11" onClick={handleEnroll}>
+                      <GraduationCap className="h-4 w-4 mr-2" />立即报名学习
+                    </Button>
+                  )}
+                  <Button variant="outline" className="w-full border-slate-600 text-slate-300 hover:text-white hover:border-slate-400"
+                    onClick={() => { if (!enrolled) { enroll(course.id); } toggleFavorite(course.id); toast({ title: record?.isFavorited ? "已取消收藏" : "已收藏课程" }); }}>
+                    <Heart className={`mr-2 h-4 w-4 ${record?.isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
+                    {record?.isFavorited ? '取消收藏' : '收藏课程'}
+                  </Button>
+                  {hasCert && course.certificate.enabled && (
+                    <Link to={`/certificate/${course.id}`} className="block">
+                      <Button variant="outline" className="w-full border-amber-500/50 text-amber-400 hover:text-amber-300 hover:border-amber-400">
+                        <Award className="h-4 w-4 mr-2" />查看结业证书
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
+        </div>
+      </div>
 
-          <Card className="border-border/50">
-            <CardContent className="p-6">
-              <h3 className="font-semibold mb-4 text-foreground">课程标签</h3>
-              <div className="flex flex-wrap gap-2">
-                {course.tags.map(tag => (
-                  <Badge key={tag} variant="secondary" className="font-normal bg-muted">
-                    {tag}
-                  </Badge>
-                ))}
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col xl:flex-row gap-8">
+          <div className="flex-1 min-w-0 space-y-6">
+            {enrolled && activeLecture && (
+              <div className="bg-slate-900 rounded-xl overflow-hidden">
+                <div className={`${course.coverGradient} aspect-video relative flex flex-col items-center justify-center text-white`}>
+                  <div className="absolute inset-0 bg-black/40" />
+                  <div className="relative z-10 text-center px-6">
+                    <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto mb-4">
+                      <Play className="h-8 w-8 ml-1 fill-white" />
+                    </div>
+                    <p className="text-lg font-semibold">{activeLecture.title}</p>
+                    {activeSection && <p className="text-sm text-white/70 mt-1">{activeSection.title}</p>}
+                    {activeLecture.video && (
+                      <p className="text-xs text-white/50 mt-2">{activeLecture.video.filename}</p>
+                    )}
+                  </div>
+                  <div className="absolute bottom-3 right-3 bg-black/60 px-2 py-1 rounded text-xs font-mono z-10">
+                    {activeLecture.duration}
+                  </div>
+                </div>
+                <div className="p-4 flex items-center justify-between bg-slate-800">
+                  <div>
+                    <p className="font-semibold text-white text-sm">{activeLecture.title}</p>
+                    {activeSection && <p className="text-xs text-slate-400 mt-0.5">{activeSection.title}</p>}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {activeLecture.materials.length > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        {activeLecture.materials.map(m => (
+                          <button key={m.id} className="flex items-center gap-1 bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs px-2.5 py-1.5 rounded transition-colors">
+                            <Download className="h-3 w-3" />{m.filename}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {isCompleted(activeLecture.id) ? (
+                      <div className="flex items-center gap-1.5 text-emerald-400 text-sm font-medium">
+                        <CheckCircle2 className="h-4 w-4" />已完成
+                      </div>
+                    ) : (
+                      <Button size="sm" className="bg-primary" onClick={handleMarkComplete}>
+                        <Check className="h-4 w-4 mr-1" />标记完成
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
-            </CardContent>
-          </Card>
+            )}
+
+            <Tabs defaultValue="overview" className="w-full">
+              <TabsList className="w-full justify-start border-b border-border/50 rounded-none bg-transparent h-auto p-0 mb-6">
+                {["overview", "curriculum", "instructor"].map((t, i) => (
+                  <TabsTrigger key={t} value={t} className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none py-3 px-5 text-sm font-medium">
+                    {["课程概述", "大纲目录", "讲师简介"][i]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+
+              <TabsContent value="overview" className="mt-0 space-y-6">
+                <div className="bg-card border border-border/50 rounded-xl p-6 space-y-4">
+                  <h3 className="font-bold text-lg flex items-center gap-2"><Target className="h-5 w-5 text-primary" />学完本课程，你将能够</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {course.whatYouLearn.map((item, i) => (
+                      <div key={i} className="flex items-start gap-2.5">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="text-sm text-foreground">{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {course.requirements.length > 0 && (
+                  <div className="bg-card border border-border/50 rounded-xl p-6 space-y-3">
+                    <h3 className="font-bold text-base">学习前提</h3>
+                    <ul className="space-y-2">
+                      {course.requirements.map((r, i) => (
+                        <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                          <span className="text-primary mt-0.5">•</span>{r}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {course.targetAudience.length > 0 && (
+                  <div className="bg-card border border-border/50 rounded-xl p-6 space-y-3">
+                    <h3 className="font-bold text-base">适合哪些人学习</h3>
+                    <ul className="space-y-2">
+                      {course.targetAudience.map((a, i) => (
+                        <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                          <span className="text-primary mt-0.5">•</span>{a}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="curriculum" className="mt-0">
+                <div className="bg-card border border-border/50 rounded-xl p-5">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Layers className="h-5 w-5 text-primary" />
+                    <h3 className="font-bold text-base">课程大纲</h3>
+                    <span className="text-xs text-muted-foreground ml-auto">
+                      {course.sections.length} 章节 · {totalLectures} 讲次 · {course.duration}
+                    </span>
+                  </div>
+                  <Accordion type="multiple" defaultValue={course.sections.map(s => s.id)} className="space-y-2">
+                    {course.sections.map(section => (
+                      <AccordionItem key={section.id} value={section.id} className="border border-border/40 rounded-lg overflow-hidden">
+                        <AccordionTrigger className="px-4 py-3 hover:no-underline bg-muted/30 hover:bg-muted/50">
+                          <div className="flex items-center gap-2 flex-1 text-left">
+                            <span className="font-medium text-sm">{section.title}</span>
+                            <span className="text-xs text-muted-foreground ml-auto mr-2">{section.lectures.length} 讲次</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-0 py-0">
+                          {section.lectures.map(lec => (
+                            <button
+                              key={lec.id}
+                              className={`w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors border-t border-border/30 first:border-t-0 ${activeLecture?.id === lec.id && enrolled ? 'bg-primary/5 text-primary' : ''}`}
+                              onClick={() => {
+                                if (enrolled || lec.isFree) setActiveLectureId(lec.id);
+                                else { enroll(course.id); setActiveLectureId(lec.id); }
+                              }}
+                            >
+                              {isCompleted(lec.id) ? (
+                                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                              ) : enrolled || lec.isFree ? (
+                                <Play className="h-4 w-4 text-primary shrink-0" />
+                              ) : (
+                                <Lock className="h-4 w-4 text-muted-foreground shrink-0" />
+                              )}
+                              <span className="text-sm flex-1">{lec.title}</span>
+                              {lec.isFree && !enrolled && (
+                                <Badge className="text-xs bg-amber-100 text-amber-700 border-amber-200 px-1.5 py-0">免费</Badge>
+                              )}
+                              {lec.materials.length > 0 && (
+                                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                              )}
+                              <span className="text-xs text-muted-foreground font-mono">{lec.duration}</span>
+                            </button>
+                          ))}
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="instructor" className="mt-0">
+                <div className="bg-card border border-border/50 rounded-xl p-6">
+                  <div className="flex items-start gap-4">
+                    <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl shrink-0">
+                      {course.instructor.charAt(0)}
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold">{course.instructor}</h3>
+                      <p className="text-primary text-sm mt-0.5 font-medium">{course.instructorTitle}</p>
+                      <p className="text-muted-foreground text-sm mt-3 leading-relaxed">{course.instructorBio}</p>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+
+            {relatedCourses.length > 0 && (
+              <div className="pt-6 border-t border-border/50">
+                <h3 className="text-xl font-bold mb-5">相关推荐</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {relatedCourses.map(c => <CourseCard key={c.id} course={c} compact />)}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="w-full xl:w-[320px] shrink-0 hidden xl:block">
+            <div className="sticky top-24">
+              <div className="bg-card border border-border/50 rounded-xl overflow-hidden">
+                <div className="p-4 border-b border-border/50 bg-muted/30">
+                  <h3 className="font-semibold text-sm">课程大纲</h3>
+                  {record && (
+                    <div className="mt-2 space-y-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>{record.completedLectureIds.length} / {totalLectures} 讲次</span>
+                        <span className="text-primary font-medium">{record.progress}%</span>
+                      </div>
+                      <Progress value={record.progress} className="h-1.5" />
+                    </div>
+                  )}
+                </div>
+                <div className="overflow-y-auto max-h-[calc(100vh-200px)]">
+                  {course.sections.map(section => (
+                    <div key={section.id}>
+                      <div className="px-4 py-2.5 bg-muted/20 border-b border-border/30 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        {section.title}
+                      </div>
+                      {section.lectures.map(lec => (
+                        <button
+                          key={lec.id}
+                          onClick={() => (enrolled || lec.isFree) ? setActiveLectureId(lec.id) : handleEnroll()}
+                          className={`w-full flex items-start gap-2.5 px-4 py-2.5 text-left hover:bg-muted/30 border-b border-border/20 last:border-b-0 transition-colors
+                            ${activeLecture?.id === lec.id ? 'bg-primary/5 border-l-2 border-l-primary' : ''}`}
+                        >
+                          <div className="shrink-0 mt-0.5">
+                            {isCompleted(lec.id) ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                            ) : enrolled || lec.isFree ? (
+                              <Play className="h-3.5 w-3.5 text-primary" />
+                            ) : (
+                              <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-xs leading-tight ${activeLecture?.id === lec.id ? 'text-primary font-medium' : 'text-foreground'}`}>
+                              {lec.title}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-0.5 font-mono">{lec.duration}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

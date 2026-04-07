@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { LearningProvider } from "@/contexts/LearningContext";
 import { Layout } from "@/components/layout/Layout";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import NotFound from "@/pages/not-found";
@@ -15,6 +16,7 @@ import SeriesListPage from "@/pages/series/index";
 import SeriesDetailPage from "@/pages/series/[id]";
 import MyLearningPage from "@/pages/my-learning";
 import ProfilePage from "@/pages/profile";
+import CertificatePage from "@/pages/certificate";
 
 import AdminOverviewPage from "@/pages/admin/overview";
 import AdminCoursesPage from "@/pages/admin/courses";
@@ -67,10 +69,12 @@ function Router() {
         <Route path="/series/:id" element={<ProtectedRoute><SeriesDetailPage /></ProtectedRoute>} />
         <Route path="/my-learning" element={<ProtectedRoute><MyLearningPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/certificate/:id" element={<ProtectedRoute><CertificatePage /></ProtectedRoute>} />
 
         <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
         <Route path="/admin/overview" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />
         <Route path="/admin/courses" element={<AdminRoute><AdminCoursesPage /></AdminRoute>} />
+        <Route path="/admin/courses/:id" element={<AdminRoute><AdminCoursesPage /></AdminRoute>} />
         <Route path="/admin/series" element={<AdminRoute><AdminSeriesPage /></AdminRoute>} />
         <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
         <Route path="/admin/reports" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
@@ -86,8 +90,10 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
-          <Router />
-          <Toaster />
+          <LearningProvider>
+            <Router />
+            <Toaster />
+          </LearningProvider>
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
