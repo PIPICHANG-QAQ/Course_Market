@@ -24,14 +24,14 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   Plus, Search, ShieldCheck, UserCheck, UserX, Pencil, Trash2, Eye,
-  BookOpen, Clock, Building2, GraduationCap, Tag,
+  BookOpen, Clock, Building2, GraduationCap, Tag, PenLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type UserForm = {
   name: string;
   email: string;
-  role: "admin" | "teacher";
+  role: "admin" | "teacher" | "creator";
   subject: string;
   school: string;
   gradeLevel: string;
@@ -73,7 +73,7 @@ export default function AdminUsersPage() {
 
   const [users, setUsers] = useState<AdminUser[]>(mockAdminUsers);
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher">("all");
+  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher" | "creator">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [drawerUser, setDrawerUser] = useState<AdminUser | null>(null);
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
@@ -159,12 +159,15 @@ export default function AdminUsersPage() {
     toast({ title: next === "active" ? "账号已启用" : "账号已停用" });
   };
 
+  const ROLE_LABEL: Record<string, string> = { admin: "管理员", teacher: "教师", creator: "创作者" };
   const confirmRoleToggle = () => {
     if (!roleToggleTarget) return;
-    const newRole = roleToggleTarget.role === "admin" ? "teacher" : "admin";
+    const newRole: "admin" | "teacher" | "creator" =
+      roleToggleTarget.role === "admin" ? "teacher" :
+      roleToggleTarget.role === "creator" ? "teacher" : "admin";
     setUsers(prev => prev.map(u => u.id === roleToggleTarget.id ? { ...u, role: newRole } : u));
     if (drawerUser?.id === roleToggleTarget.id) setDrawerUser(d => d ? { ...d, role: newRole } : d);
-    toast({ title: `已将 ${roleToggleTarget.name} 设为${newRole === "admin" ? "管理员" : "教师"}` });
+    toast({ title: `已将 ${roleToggleTarget.name} 设为${ROLE_LABEL[newRole]}` });
     setRoleToggleTarget(null);
   };
 
@@ -206,7 +209,7 @@ export default function AdminUsersPage() {
               />
             </div>
             <div className="flex gap-2 flex-wrap">
-              {(["all", "teacher", "admin"] as const).map(r => (
+              {(["all", "teacher", "creator", "admin"] as const).map(r => (
                 <Button
                   key={r}
                   variant={roleFilter === r ? "default" : "outline"}
@@ -214,7 +217,7 @@ export default function AdminUsersPage() {
                   onClick={() => setRoleFilter(r)}
                   className="text-xs"
                 >
-                  {r === "all" ? "全部" : r === "teacher" ? "教师" : "管理员"}
+                  {r === "all" ? "全部" : r === "teacher" ? "教师" : r === "creator" ? "创作者" : "管理员"}
                 </Button>
               ))}
               <Button
@@ -295,11 +298,22 @@ export default function AdminUsersPage() {
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={u.role === "admin" ? "default" : "secondary"}
-                        className="text-xs cursor-pointer hover:opacity-80"
+                        variant="outline"
+                        className={cn(
+                          "text-xs cursor-pointer hover:opacity-80 border",
+                          u.role === "admin"
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : u.role === "creator"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-slate-50 text-slate-600 border-slate-200"
+                        )}
                         onClick={e => { e.stopPropagation(); setRoleToggleTarget(u); }}
                       >
-                        {u.role === "admin" ? <><ShieldCheck className="h-3 w-3 mr-1" />管理员</> : "教师"}
+                        {u.role === "admin"
+                          ? <><ShieldCheck className="h-3 w-3 mr-1" />管理员</>
+                          : u.role === "creator"
+                          ? <><PenLine className="h-3 w-3 mr-1" />创作者</>
+                          : "教师"}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -364,8 +378,22 @@ export default function AdminUsersPage() {
                       <SheetTitle className="text-lg font-bold text-slate-900">{drawerUser.name}</SheetTitle>
                       <p className="text-sm text-slate-400">{drawerUser.email}</p>
                       <div className="flex items-center gap-2 mt-1.5">
-                        <Badge variant={drawerUser.role === "admin" ? "default" : "secondary"} className="text-xs">
-                          {drawerUser.role === "admin" ? <><ShieldCheck className="h-3 w-3 mr-1" />管理员</> : "教师"}
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-xs border",
+                            drawerUser.role === "admin"
+                              ? "bg-blue-50 text-blue-700 border-blue-200"
+                              : drawerUser.role === "creator"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-slate-50 text-slate-600 border-slate-200"
+                          )}
+                        >
+                          {drawerUser.role === "admin"
+                            ? <><ShieldCheck className="h-3 w-3 mr-1" />管理员</>
+                            : drawerUser.role === "creator"
+                            ? <><PenLine className="h-3 w-3 mr-1" />创作者</>
+                            : "教师"}
                         </Badge>
                         <span className={cn(
                           "text-xs px-2 py-0.5 rounded-full font-medium",
@@ -386,7 +414,7 @@ export default function AdminUsersPage() {
                     </Button>
                     <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setRoleToggleTarget(drawerUser)}>
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      {drawerUser.role === "admin" ? "设为教师" : "设为管理员"}
+                      {drawerUser.role === "admin" ? "设为教师" : drawerUser.role === "creator" ? "设为教师" : "设为管理员"}
                     </Button>
                     <Button size="sm" variant="outline" className="gap-1.5 text-xs ml-auto" onClick={() => openEdit(drawerUser)}>
                       <Pencil className="h-3.5 w-3.5" />编辑
@@ -495,9 +523,10 @@ export default function AdminUsersPage() {
               <select
                 className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
                 value={form.role}
-                onChange={e => setForm(f => ({ ...f, role: e.target.value as "admin" | "teacher" }))}
+                onChange={e => setForm(f => ({ ...f, role: e.target.value as "admin" | "teacher" | "creator" }))}
               >
                 <option value="teacher">教师</option>
+                <option value="creator">创作者</option>
                 <option value="admin">管理员</option>
               </select>
             </div>
@@ -613,7 +642,7 @@ export default function AdminUsersPage() {
             <AlertDialogTitle>确认切换角色？</AlertDialogTitle>
             <AlertDialogDescription>
               即将将「{roleToggleTarget?.name}」的角色从
-              {roleToggleTarget?.role === "admin" ? "管理员切换为教师" : "教师切换为管理员"}，请确认此操作。
+              {roleToggleTarget ? `${ROLE_LABEL[roleToggleTarget.role]}切换为${roleToggleTarget.role === "admin" ? "教师" : roleToggleTarget.role === "creator" ? "教师" : "管理员"}` : ""}，请确认此操作。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -124,6 +124,7 @@ export const defaultDicts: Dict[] = [
     items: [
       { id: "d6i1", label: "管理员", value: "admin", sort: 1, enabled: true },
       { id: "d6i2", label: "教师", value: "teacher", sort: 2, enabled: true },
+      { id: "d6i3", label: "创作者", value: "creator", sort: 3, enabled: true },
     ],
   },
   {

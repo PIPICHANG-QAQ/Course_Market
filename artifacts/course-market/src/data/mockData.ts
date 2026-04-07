@@ -14,7 +14,15 @@ export const mockUsers = [
     role: "admin" as const,
     name: "张管理员",
     avatarInitials: "张",
-  }
+  },
+  {
+    id: "user-3",
+    email: "creator@edu.cn",
+    password: "123456",
+    role: "creator" as const,
+    name: "王创作者",
+    avatarInitials: "王",
+  },
 ];
 
 export type CourseMaterial = {

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  BookOpen, GraduationCap, Award, Layers, CheckCircle2, ArrowLeft, Eye, EyeOff,
+  BookOpen, GraduationCap, Award, Layers, CheckCircle2, ArrowLeft, Eye, EyeOff, PenLine,
 } from "lucide-react";
 
 const FEATURES = [
@@ -30,7 +30,11 @@ export default function LoginPage() {
     const user = await login(email, password);
     setLoading(false);
     if (user) {
-      navigate(user.role === "admin" ? "/admin/overview" : "/home");
+      navigate(
+        user.role === "admin" ? "/admin/overview" :
+        user.role === "creator" ? "/creator/dashboard" :
+        "/home"
+      );
     } else {
       setError("邮箱或密码错误，请重试");
     }
@@ -38,6 +42,11 @@ export default function LoginPage() {
 
   const fillTeacher = () => {
     setEmail("teacher@edu.cn");
+    setPassword("123456");
+  };
+
+  const fillCreator = () => {
+    setEmail("creator@edu.cn");
     setPassword("123456");
   };
 
@@ -157,15 +166,28 @@ export default function LoginPage() {
 
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 space-y-2.5">
             <p className="text-xs text-slate-400 text-center">演示账号快速填充</p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
-              onClick={fillTeacher}
-              data-testid="button-teacher-login"
-            >
-              教师账号登录
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
+                onClick={fillTeacher}
+                data-testid="button-teacher-login"
+              >
+                <GraduationCap className="h-3.5 w-3.5 mr-1" />
+                教师账号
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs text-violet-600 border-violet-200 hover:bg-violet-50"
+                onClick={fillCreator}
+                data-testid="button-creator-login"
+              >
+                <PenLine className="h-3.5 w-3.5 mr-1" />
+                创作者账号
+              </Button>
+            </div>
           </div>
 
           <div className="flex items-center justify-center gap-4 text-xs text-slate-400">

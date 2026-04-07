@@ -2,7 +2,7 @@ export type AdminUser = {
   id: string;
   name: string;
   email: string;
-  role: "admin" | "teacher";
+  role: "admin" | "teacher" | "creator";
   avatarInitials: string;
   subject: string;
   school: string;

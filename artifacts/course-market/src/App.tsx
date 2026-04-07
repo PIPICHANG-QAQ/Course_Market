@@ -8,6 +8,7 @@ import { DictProvider } from "@/contexts/DictContext";
 import { HomepageProvider } from "@/contexts/HomepageContext";
 import { Layout } from "@/components/layout/Layout";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { CreatorLayout } from "@/components/layout/CreatorLayout";
 import NotFound from "@/pages/not-found";
 
 import PortalPage from "@/pages/portal";
@@ -30,6 +31,10 @@ import AdminOrganizationsPage from "@/pages/admin/organizations";
 import AdminReportsPage from "@/pages/admin/reports";
 import AdminDictionaryPage from "@/pages/admin/dictionary";
 import AdminHomepagePage from "@/pages/admin/homepage";
+
+import CreatorDashboardPage from "@/pages/creator/dashboard";
+import CreatorCoursesPage from "@/pages/creator/my-courses";
+import CreatorUploadPage from "@/pages/creator/upload";
 
 const queryClient = new QueryClient();
 
@@ -55,6 +60,18 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return <AdminLayout>{children}</AdminLayout>;
 }
 
+function CreatorRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
+
+  if (!user) return <Navigate to="/login" replace />;
+
+  if (user.role !== "creator") return <Navigate to="/home" replace />;
+
+  return <CreatorLayout>{children}</CreatorLayout>;
+}
+
 function Router() {
   const { user, isLoading } = useAuth();
 
@@ -65,7 +82,12 @@ function Router() {
   return (
     <BrowserRouter basename={base}>
       <Routes>
-        <Route path="/" element={user ? <Navigate to="/home" replace /> : <Navigate to="/portal" replace />} />
+        <Route path="/" element={
+          user?.role === "admin" ? <Navigate to="/admin/overview" replace /> :
+          user?.role === "creator" ? <Navigate to="/creator/dashboard" replace /> :
+          user ? <Navigate to="/home" replace /> :
+          <Navigate to="/portal" replace />
+        } />
         <Route path="/portal" element={<PortalPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
@@ -77,6 +99,11 @@ function Router() {
         <Route path="/my-learning" element={<ProtectedRoute><MyLearningPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/certificate/:id" element={<ProtectedRoute><CertificatePage /></ProtectedRoute>} />
+
+        <Route path="/creator" element={<Navigate to="/creator/dashboard" replace />} />
+        <Route path="/creator/dashboard" element={<CreatorRoute><CreatorDashboardPage /></CreatorRoute>} />
+        <Route path="/creator/courses" element={<CreatorRoute><CreatorCoursesPage /></CreatorRoute>} />
+        <Route path="/creator/upload" element={<CreatorRoute><CreatorUploadPage /></CreatorRoute>} />
 
         <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
         <Route path="/admin/overview" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />
