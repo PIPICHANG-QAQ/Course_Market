@@ -47,12 +47,12 @@ export default function CreatorDashboardPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: "已发布课程",
-            value: published.length,
-            icon: CheckCircle2,
-            color: "text-emerald-600",
-            bg: "bg-emerald-50",
-            border: "border-emerald-100",
+            label: "课程上传数",
+            value: mockCreatorCourses.length,
+            icon: BookOpen,
+            color: "text-violet-600",
+            bg: "bg-violet-50",
+            border: "border-violet-100",
           },
           {
             label: "总浏览量",
@@ -66,9 +66,9 @@ export default function CreatorDashboardPage() {
             label: "累计学习人次",
             value: totalEnrollments.toLocaleString(),
             icon: Users,
-            color: "text-violet-600",
-            bg: "bg-violet-50",
-            border: "border-violet-100",
+            color: "text-emerald-600",
+            bg: "bg-emerald-50",
+            border: "border-emerald-100",
           },
           {
             label: "待审核",

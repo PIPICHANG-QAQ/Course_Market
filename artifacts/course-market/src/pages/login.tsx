@@ -185,7 +185,7 @@ export default function LoginPage() {
                 data-testid="button-creator-login"
               >
                 <PenLine className="h-3.5 w-3.5 mr-1" />
-                创作者账号
+                创作者账号登录
               </Button>
             </div>
           </div>
