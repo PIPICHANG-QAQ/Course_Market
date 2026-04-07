@@ -34,6 +34,7 @@ export type Course = {
   coverGradient: string;
   isFeatured: boolean;
   isRecommended: boolean;
+  status: "published" | "draft" | "archived";
   chapters: { title: string; lessons: { title: string; duration: string; isFree: boolean }[] }[];
   assets: { id: string; type: string; title: string; fileFormat: string; fileSize: string; description: string; previewAvailable: boolean }[];
   relatedCourseIds: string[];
@@ -57,6 +58,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-blue-400 to-indigo-600",
     isFeatured: true,
     isRecommended: true,
+    status: "published",
     chapters: [
       {
         title: "第一章：项目式学习基础认知",
@@ -98,6 +100,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-emerald-400 to-teal-600",
     isFeatured: false,
     isRecommended: true,
+    status: "published",
     chapters: [
       {
         title: "第一章：整本书阅读的困境与突破",
@@ -131,6 +134,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-purple-400 to-indigo-600",
     isFeatured: true,
     isRecommended: false,
+    status: "published",
     chapters: [],
     assets: [
       { id: "a8", type: "worksheet", title: "写作支架学习单", fileFormat: "DOCX", fileSize: "1.1MB", description: "各体裁写作的高效脚手架", previewAvailable: true },
@@ -155,6 +159,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-amber-400 to-orange-600",
     isFeatured: false,
     isRecommended: true,
+    status: "published",
     chapters: [],
     assets: [
       { id: "a10", type: "lesson_plan", title: "植物的生长周期探究", fileFormat: "DOCX", fileSize: "2.2MB", description: "长周期探究活动设计", previewAvailable: true }
@@ -178,6 +183,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-red-400 to-rose-600",
     isFeatured: true,
     isRecommended: true,
+    status: "published",
     chapters: [],
     assets: [
       { id: "a11", type: "ppt", title: "工业革命议题课件", fileFormat: "PPTX", fileSize: "12MB", description: "丰富的史料与问题链设计", previewAvailable: true }
@@ -201,6 +207,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-cyan-400 to-blue-600",
     isFeatured: true,
     isRecommended: true,
+    status: "published",
     chapters: [],
     assets: [
       { id: "a12", type: "prompt", title: "教师提效AI Prompt大全", fileFormat: "PDF", fileSize: "3MB", description: "覆盖备课、出题、评价等全场景的100+提示词", previewAvailable: true },
@@ -225,6 +232,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-indigo-400 to-blue-600",
     isFeatured: false,
     isRecommended: false,
+    status: "published",
     chapters: [
       { title: "第一章：数形结合思维", lessons: [{ title: "数形结合的基本思想", duration: "20:00", isFree: true }, { title: "案例：函数图像分析", duration: "25:00", isFree: false }] }
     ],
@@ -252,6 +260,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-pink-400 to-red-500",
     isFeatured: false,
     isRecommended: true,
+    status: "published",
     chapters: [
       { title: "第一章：生活化教学理念", lessons: [{ title: "什么是生活化道法课", duration: "15:00", isFree: true }, { title: "情境创设的艺术", duration: "20:00", isFree: false }] }
     ],
@@ -279,6 +288,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-violet-400 to-purple-600",
     isFeatured: true,
     isRecommended: true,
+    status: "published",
     chapters: [
       { title: "第一章：跨学科设计基础", lessons: [{ title: "跨学科学习的理论支撑", duration: "22:00", isFree: true }, { title: "主题选择与边界确定", duration: "28:00", isFree: false }] }
     ],
@@ -307,6 +317,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-fuchsia-400 to-pink-600",
     isFeatured: false,
     isRecommended: false,
+    status: "published",
     chapters: [
       { title: "第一章：了解学生差异", lessons: [{ title: "学习差异的成因分析", duration: "18:00", isFree: true }, { title: "学习风格测评工具", duration: "22:00", isFree: false }] }
     ],
@@ -334,6 +345,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-blue-300 to-cyan-500",
     isFeatured: false,
     isRecommended: true,
+    status: "published",
     chapters: [
       { title: "第一章：任务型教学理论", lessons: [{ title: "任务型教学的内涵与原则", duration: "20:00", isFree: true }, { title: "任务类型与设计要点", duration: "24:00", isFree: false }] }
     ],
@@ -361,6 +373,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-teal-400 to-emerald-600",
     isFeatured: false,
     isRecommended: false,
+    status: "published",
     chapters: [
       { title: "第一章：整本书阅读的系统设计", lessons: [{ title: "导读课的设计策略", duration: "22:00", isFree: true }, { title: "推进课与汇报课设计", duration: "28:00", isFree: false }] }
     ],
@@ -388,6 +401,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-rose-400 to-orange-500",
     isFeatured: true,
     isRecommended: true,
+    status: "published",
     chapters: [
       { title: "第一章：美术项目课概述", lessons: [{ title: "什么是美术项目化学习", duration: "15:00", isFree: true }, { title: "主题选择与材料准备", duration: "18:00", isFree: false }] }
     ],
@@ -416,6 +430,7 @@ export const mockCourses: Course[] = [
     coverGradient: "bg-gradient-to-br from-slate-600 to-slate-800",
     isFeatured: true,
     isRecommended: true,
+    status: "published",
     chapters: [
       { title: "第一章：大单元教学设计理论", lessons: [{ title: "单元教学设计的核心逻辑", duration: "25:00", isFree: true }, { title: "教-学-评一致性设计", duration: "30:00", isFree: false }] }
     ],

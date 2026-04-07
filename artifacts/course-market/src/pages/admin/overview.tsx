@@ -1,15 +1,15 @@
 import { mockCourses, mockSeries } from "@/data/mockData";
 import { mockAdminUsers } from "@/data/adminUsers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BookOpen, Users, Layers, Activity, TrendingUp, Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BookOpen, Users, Layers, Activity, Star, ArrowRight, BarChart2 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export default function AdminOverviewPage() {
   const totalCourses = mockCourses.length;
   const totalSeries = mockSeries.length;
   const totalUsers = mockAdminUsers.length;
-  const featuredCourses = mockCourses.filter(c => c.isFeatured).length;
-  const avgRating = (mockCourses.reduce((acc, c) => acc + c.rating, 0) / totalCourses).toFixed(1);
-  const totalLessons = mockCourses.reduce((acc, c) => acc + c.lessonCount, 0);
+  const activeUsers = mockAdminUsers.filter(u => u.status === "active").length;
 
   const stats = [
     {
@@ -19,7 +19,7 @@ export default function AdminOverviewPage() {
       icon: BookOpen,
       color: "text-blue-500",
       bg: "bg-blue-50",
-      trend: "+2 本月新增"
+      trend: "共 " + mockCourses.reduce((a, c) => a + c.lessonCount, 0) + " 节课时",
     },
     {
       title: "注册用户数",
@@ -28,7 +28,7 @@ export default function AdminOverviewPage() {
       icon: Users,
       color: "text-emerald-500",
       bg: "bg-emerald-50",
-      trend: "+3 本月新增"
+      trend: `${activeUsers} 人活跃`,
     },
     {
       title: "专题数",
@@ -37,7 +37,7 @@ export default function AdminOverviewPage() {
       icon: Layers,
       color: "text-purple-500",
       bg: "bg-purple-50",
-      trend: "共 " + mockSeries.reduce((a, s) => a + s.courseCount, 0) + " 门课程"
+      trend: "共 " + mockSeries.reduce((a, s) => a + s.courseCount, 0) + " 门课程",
     },
     {
       title: "本月学习人次",
@@ -46,20 +46,42 @@ export default function AdminOverviewPage() {
       icon: Activity,
       color: "text-orange-500",
       bg: "bg-orange-50",
-      trend: "+12.5% 较上月"
+      trend: "+12.5% 较上月",
     },
   ];
 
-  const secondaryStats = [
-    { label: "精选课程", value: featuredCourses, icon: Star, color: "text-amber-500" },
-    { label: "总节数", value: totalLessons, icon: BookOpen, color: "text-blue-500" },
-    { label: "平均评分", value: avgRating, icon: TrendingUp, color: "text-emerald-500" },
-    { label: "完成率", value: "68%", icon: Activity, color: "text-purple-500" },
+  const quickActions = [
+    {
+      title: "课程管理",
+      desc: "发布新课程，管理课程信息，设置分类与标签",
+      icon: BookOpen,
+      href: "/admin/courses",
+      color: "bg-blue-50 text-blue-600",
+    },
+    {
+      title: "专题管理",
+      desc: "创建学习路径，组合多门课程形成系统化专题",
+      icon: Layers,
+      href: "/admin/series",
+      color: "bg-purple-50 text-purple-600",
+    },
+    {
+      title: "用户管理",
+      desc: "管理教师账号，查看学习记录，调整用户角色",
+      icon: Users,
+      href: "/admin/users",
+      color: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      title: "数据报表",
+      desc: "查看平台活跃度，分析课程受欢迎程度与学习完成率",
+      icon: BarChart2,
+      href: "/admin/reports",
+      color: "bg-orange-50 text-orange-600",
+    },
   ];
 
-  const topCourses = [...mockCourses]
-    .sort((a, b) => b.ratingCount - a.ratingCount)
-    .slice(0, 5);
+  const recentCourses = [...mockCourses].slice(-5).reverse();
 
   return (
     <div className="space-y-8">
@@ -93,75 +115,60 @@ export default function AdminOverviewPage() {
         })}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {secondaryStats.map((s, i) => {
-          const Icon = s.icon;
-          return (
-            <Card key={i} className="border-slate-200 shadow-sm">
-              <CardContent className="p-4 flex items-center gap-3">
-                <Icon className={`h-4 w-4 ${s.color}`} />
-                <div>
-                  <p className="text-xs text-slate-400">{s.label}</p>
-                  <p className="text-lg font-bold text-slate-800">{s.value}</p>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+      <div>
+        <h2 className="text-base font-semibold text-slate-800 mb-4">快速操作入口</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            return (
+              <Card key={action.href} className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <CardContent className="p-5 flex flex-col h-full">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${action.color}`}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-semibold text-slate-800 text-sm mb-1">{action.title}</h3>
+                  <p className="text-xs text-slate-500 flex-1 mb-4">{action.desc}</p>
+                  <Button variant="outline" size="sm" asChild className="w-full gap-1.5 text-xs">
+                    <Link to={action.href}>
+                      进入管理
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold text-slate-800">热门课程 TOP 5</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {topCourses.map((course, i) => (
-              <div key={course.id} className="flex items-center gap-3">
-                <span className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${i < 3 ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500"}`}>
-                  {i + 1}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-800 truncate">{course.title}</p>
-                  <p className="text-xs text-slate-400">{course.instructor} · {course.subject}</p>
-                </div>
-                <div className="flex items-center gap-1 text-amber-500 shrink-0">
+      <Card className="border-slate-200 shadow-sm">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <CardTitle className="text-base font-semibold text-slate-800">近期课程（最新 5 门）</CardTitle>
+          <Button variant="ghost" size="sm" asChild className="text-xs text-blue-600 gap-1">
+            <Link to="/admin/courses">
+              查看全部 <ArrowRight className="h-3 w-3" />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {recentCourses.map((course, i) => (
+            <div key={course.id} className="flex items-center gap-4 p-2 rounded-lg hover:bg-slate-50 transition-colors">
+              <div className={`w-10 h-10 rounded-lg ${course.coverGradient} flex-shrink-0`} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-800 truncate">{course.title}</p>
+                <p className="text-xs text-slate-400">{course.instructor} · {course.subject} · {course.gradeLevel}</p>
+              </div>
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                <span className="text-xs text-slate-500">{course.courseType}</span>
+                <div className="flex items-center gap-1 text-amber-500">
                   <Star className="h-3 w-3 fill-current" />
-                  <span className="text-xs font-medium text-slate-600">{course.rating}</span>
-                  <span className="text-xs text-slate-400">({course.ratingCount.toLocaleString()})</span>
+                  <span className="text-xs font-medium text-slate-600">{course.rating > 0 ? course.rating : "-"}</span>
                 </div>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold text-slate-800">学科分布</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {Object.entries(
-              mockCourses.reduce((acc, c) => {
-                acc[c.subject] = (acc[c.subject] || 0) + 1;
-                return acc;
-              }, {} as Record<string, number>)
-            )
-              .sort((a, b) => b[1] - a[1])
-              .map(([subject, count]) => (
-                <div key={subject} className="flex items-center gap-3">
-                  <span className="text-sm text-slate-600 w-12 shrink-0">{subject}</span>
-                  <div className="flex-1 bg-slate-100 rounded-full h-2">
-                    <div
-                      className="bg-blue-500 h-2 rounded-full"
-                      style={{ width: `${(count / totalCourses) * 100}%` }}
-                    />
-                  </div>
-                  <span className="text-sm text-slate-500 w-8 text-right">{count}</span>
-                </div>
-              ))}
-          </CardContent>
-        </Card>
-      </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
     </div>
   );
 }

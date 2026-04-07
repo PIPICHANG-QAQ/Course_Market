@@ -16,7 +16,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Pencil, Trash2, Star } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Star, CheckCircle2, Archive, FileEdit } from "lucide-react";
 
 const SUBJECTS = ["数学", "语文", "英语", "科学", "历史", "道德与法治", "信息技术", "美术", "综合"];
 const GRADES = ["小学", "初中", "高中", "全学段"];
@@ -45,6 +45,7 @@ type CourseForm = {
   isFeatured: boolean;
   isRecommended: boolean;
   tags: string;
+  status: "published" | "draft" | "archived";
 };
 
 const defaultForm: CourseForm = {
@@ -60,6 +61,7 @@ const defaultForm: CourseForm = {
   isFeatured: false,
   isRecommended: false,
   tags: "",
+  status: "published",
 };
 
 export default function AdminCoursesPage() {
@@ -98,6 +100,7 @@ export default function AdminCoursesPage() {
       isFeatured: course.isFeatured,
       isRecommended: course.isRecommended,
       tags: course.tags.join(", "),
+      status: course.status,
     });
     setDialogOpen(true);
   };
@@ -136,6 +139,7 @@ export default function AdminCoursesPage() {
         coverGradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
         isFeatured: form.isFeatured,
         isRecommended: form.isRecommended,
+        status: form.status,
         tags: form.tags.split(",").map(t => t.trim()).filter(Boolean),
         chapters: [],
         assets: [],
@@ -200,8 +204,8 @@ export default function AdminCoursesPage() {
                 <TableHead>学科</TableHead>
                 <TableHead>类型</TableHead>
                 <TableHead>学段</TableHead>
+                <TableHead>状态</TableHead>
                 <TableHead>评分</TableHead>
-                <TableHead>标签</TableHead>
                 <TableHead className="text-right pr-6">操作</TableHead>
               </TableRow>
             </TableHeader>
@@ -230,19 +234,24 @@ export default function AdminCoursesPage() {
                   <TableCell className="text-sm text-slate-500">{course.courseType}</TableCell>
                   <TableCell className="text-sm text-slate-500">{course.gradeLevel}</TableCell>
                   <TableCell>
+                    {course.status === "published" ? (
+                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+                        <CheckCircle2 className="h-3 w-3" />已发布
+                      </span>
+                    ) : course.status === "draft" ? (
+                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">
+                        <FileEdit className="h-3 w-3" />草稿
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
+                        <Archive className="h-3 w-3" />已归档
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
                     <div className="flex items-center gap-1">
                       <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                       <span className="text-sm font-medium">{course.rating > 0 ? course.rating : "-"}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1 flex-wrap max-w-[150px]">
-                      {course.tags.slice(0, 2).map(tag => (
-                        <Badge key={tag} variant="secondary" className="text-xs px-1.5 py-0">{tag}</Badge>
-                      ))}
-                      {course.tags.length > 2 && (
-                        <Badge variant="outline" className="text-xs px-1.5 py-0">+{course.tags.length - 2}</Badge>
-                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right pr-6">
@@ -259,7 +268,7 @@ export default function AdminCoursesPage() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={9} className="text-center py-12 text-slate-400">
                     未找到相关课程
                   </TableCell>
                 </TableRow>
@@ -338,6 +347,19 @@ export default function AdminCoursesPage() {
                 placeholder="课程简介..."
               />
             </div>
+            <div className="space-y-1.5">
+              <Label>发布状态</Label>
+              <select
+                className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
+                value={form.status}
+                onChange={e => setForm(f => ({ ...f, status: e.target.value as "published" | "draft" | "archived" }))}
+              >
+                <option value="published">已发布</option>
+                <option value="draft">草稿</option>
+                <option value="archived">已归档</option>
+              </select>
+            </div>
+            <div className="space-y-1.5" />
             <div className="flex items-center gap-3">
               <input
                 type="checkbox"
