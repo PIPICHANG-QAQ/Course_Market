@@ -1,0 +1,542 @@
+import { useState } from "react";
+import { mockCourses, mockSeries } from "@/data/mockData";
+import { useHomepage, HeroConfig, SectionConfig } from "@/contexts/HomepageContext";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Monitor, Award, Layers, Compass, ChevronUp, ChevronDown, Plus, X,
+  Search, Save, RotateCcw, Eye, GripVertical, BookOpen, Star, Play
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const SECTION_ICON_MAP: Record<string, React.ReactNode> = {
+  recommended_courses: <Award className="h-4 w-4 text-amber-500" />,
+  subject_grid: <Compass className="h-4 w-4 text-blue-500" />,
+  hot_series: <Layers className="h-4 w-4 text-indigo-500" />,
+};
+
+export default function AdminHomepagePage() {
+  const { config, updateHero, updateSections, setRecommendedCourseIds, setHotSeriesIds, resetToDefault } = useHomepage();
+  const { toast } = useToast();
+
+  const [sections, setSections] = useState<SectionConfig[]>(() =>
+    [...config.sections].sort((a, b) => a.order - b.order)
+  );
+  const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>(config.recommendedCourseIds);
+  const [heroForm, setHeroForm] = useState<HeroConfig>(config.hero);
+  const [courseSearch, setCourseSearch] = useState("");
+  const [courseSubjectFilter, setCourseSubjectFilter] = useState("全部");
+
+  const availableSubjects = ["全部", ...Array.from(new Set(mockCourses.filter(c => c.status === "published").map(c => c.subject)))];
+
+  const unselectedCourses = mockCourses.filter(c =>
+    c.status === "published" &&
+    !selectedCourseIds.includes(c.id) &&
+    (courseSubjectFilter === "全部" || c.subject === courseSubjectFilter) &&
+    (courseSearch === "" || c.title.includes(courseSearch) || c.instructor.includes(courseSearch))
+  );
+
+  const selectedCourses = selectedCourseIds
+    .map(id => mockCourses.find(c => c.id === id))
+    .filter(Boolean) as typeof mockCourses;
+
+  const moveSectionUp = (idx: number) => {
+    if (idx === 0) return;
+    const next = [...sections];
+    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+    setSections(next.map((s, i) => ({ ...s, order: i })));
+  };
+
+  const moveSectionDown = (idx: number) => {
+    if (idx === sections.length - 1) return;
+    const next = [...sections];
+    [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+    setSections(next.map((s, i) => ({ ...s, order: i })));
+  };
+
+  const toggleSection = (id: string) => {
+    setSections(prev => prev.map(s => s.id === id ? { ...s, enabled: !s.enabled } : s));
+  };
+
+  const addCourse = (courseId: string) => {
+    if (selectedCourseIds.length >= 8) {
+      toast({ title: "已达上限", description: "推荐课程最多选择 8 门", variant: "destructive" });
+      return;
+    }
+    setSelectedCourseIds(prev => [...prev, courseId]);
+  };
+
+  const removeCourse = (courseId: string) => {
+    setSelectedCourseIds(prev => prev.filter(id => id !== courseId));
+  };
+
+  const moveCourseUp = (idx: number) => {
+    if (idx === 0) return;
+    const next = [...selectedCourseIds];
+    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+    setSelectedCourseIds(next);
+  };
+
+  const moveCourseDown = (idx: number) => {
+    if (idx === selectedCourseIds.length - 1) return;
+    const next = [...selectedCourseIds];
+    [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+    setSelectedCourseIds(next);
+  };
+
+  const saveSections = () => {
+    updateSections(sections);
+    toast({ title: "保存成功", description: "首页模块配置已更新" });
+  };
+
+  const saveCourses = () => {
+    setRecommendedCourseIds(selectedCourseIds);
+    toast({ title: "保存成功", description: `已配置 ${selectedCourseIds.length} 门推荐课程` });
+  };
+
+  const saveHero = () => {
+    updateHero(heroForm);
+    toast({ title: "保存成功", description: "横幅配置已更新" });
+  };
+
+  const handleReset = () => {
+    resetToDefault();
+    toast({ title: "已重置", description: "所有页面配置已恢复为默认值" });
+    window.location.reload();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <Monitor className="h-6 w-6 text-blue-500" />
+            前台页面管理
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">管理首页展示内容、区块排列与横幅文案</p>
+        </div>
+        <Button variant="outline" size="sm" className="text-slate-500 gap-2" onClick={handleReset}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          恢复默认
+        </Button>
+      </div>
+
+      <Tabs defaultValue="sections">
+        <TabsList className="bg-white border border-slate-200">
+          <TabsTrigger value="sections" className="gap-2">
+            <GripVertical className="h-3.5 w-3.5" />首页模块
+          </TabsTrigger>
+          <TabsTrigger value="courses" className="gap-2">
+            <Award className="h-3.5 w-3.5" />推荐课程
+          </TabsTrigger>
+          <TabsTrigger value="hero" className="gap-2">
+            <Eye className="h-3.5 w-3.5" />横幅配置
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ─── Tab 1: 首页模块 ─── */}
+        <TabsContent value="sections" className="mt-6 space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">区块管理</CardTitle>
+              <CardDescription>启用或禁用首页各显示区块，拖动上下箭头调整显示顺序。「继续学习」区块由系统根据用户学习进度自动展示，不支持配置。</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="rounded-lg border border-slate-200 overflow-hidden divide-y divide-slate-100">
+                <div className="flex items-center gap-3 px-4 py-3 bg-slate-50">
+                  <div className="flex items-center gap-2 w-8">
+                    <GripVertical className="h-4 w-4 text-slate-300" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex-1">区块名称</span>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">状态</span>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">排序</span>
+                </div>
+
+                <div className="px-4 py-3 flex items-center gap-3 bg-slate-50/50 opacity-60">
+                  <div className="w-8 flex items-center justify-center">
+                    <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
+                  </div>
+                  <div className="flex items-center gap-2 flex-1">
+                    <Play className="h-4 w-4 text-primary" />
+                    <span className="text-sm font-medium text-slate-700">继续学习</span>
+                    <Badge variant="outline" className="text-xs ml-1 text-slate-400 border-slate-200">自动展示</Badge>
+                  </div>
+                  <div className="w-20 flex justify-center">
+                    <Badge className="bg-emerald-100 text-emerald-700 border-0 text-xs">固定</Badge>
+                  </div>
+                  <div className="w-20"></div>
+                </div>
+
+                {sections.map((section, idx) => (
+                  <div
+                    key={section.id}
+                    className={cn(
+                      "px-4 py-3 flex items-center gap-3 transition-colors",
+                      section.enabled ? "bg-white hover:bg-slate-50/50" : "bg-slate-50/30"
+                    )}
+                  >
+                    <div className="w-8 flex items-center justify-center">
+                      <div className={cn("w-2 h-2 rounded-full", section.enabled ? "bg-emerald-400" : "bg-slate-300")}></div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-1">
+                      {SECTION_ICON_MAP[section.id]}
+                      <span className={cn("text-sm font-medium", section.enabled ? "text-slate-800" : "text-slate-400")}>
+                        {section.label}
+                      </span>
+                      {!section.enabled && (
+                        <Badge variant="outline" className="text-xs text-slate-400 border-slate-200">已隐藏</Badge>
+                      )}
+                    </div>
+                    <div className="w-20 flex justify-center">
+                      <Switch
+                        checked={section.enabled}
+                        onCheckedChange={() => toggleSection(section.id)}
+                        className="data-[state=checked]:bg-blue-500"
+                      />
+                    </div>
+                    <div className="w-20 flex items-center justify-center gap-1">
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                        onClick={() => moveSectionUp(idx)}
+                        disabled={idx === 0}
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                        onClick={() => moveSectionDown(idx)}
+                        disabled={idx === sections.length - 1}
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <Button onClick={saveSections} className="gap-2">
+                  <Save className="h-4 w-4" />
+                  保存排列
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-blue-100 bg-blue-50/40">
+            <CardContent className="pt-4 pb-3">
+              <div className="flex gap-3 text-sm text-blue-700">
+                <Eye className="h-4 w-4 mt-0.5 shrink-0 text-blue-500" />
+                <div>
+                  <p className="font-medium mb-0.5">当前首页预览顺序</p>
+                  <p className="text-blue-600 text-xs">
+                    继续学习（固定）
+                    {sections.filter(s => s.enabled).sort((a, b) => a.order - b.order).map(s => ` → ${s.label}`)}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ─── Tab 2: 推荐课程 ─── */}
+        <TabsContent value="courses" className="mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left: Available courses */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">课程库</CardTitle>
+                <CardDescription>点击 + 将课程加入推荐列表（最多 8 门）</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      placeholder="搜索课程名称或讲师..."
+                      value={courseSearch}
+                      onChange={e => setCourseSearch(e.target.value)}
+                      className="pl-8 h-8 text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableSubjects.map(s => (
+                    <button
+                      key={s}
+                      onClick={() => setCourseSubjectFilter(s)}
+                      className={cn(
+                        "px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors",
+                        courseSubjectFilter === s
+                          ? "bg-blue-500 text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      )}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1">
+                  {unselectedCourses.length === 0 && (
+                    <div className="text-center py-8 text-slate-400 text-sm">
+                      {courseSearch || courseSubjectFilter !== "全部" ? "没有找到匹配的课程" : "所有课程已加入推荐列表"}
+                    </div>
+                  )}
+                  {unselectedCourses.map(course => (
+                    <div
+                      key={course.id}
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg border border-slate-100 hover:border-blue-200 hover:bg-blue-50/30 transition-colors group"
+                    >
+                      <div className={cn("w-8 h-8 rounded-lg shrink-0 flex items-center justify-center", course.coverGradient)}>
+                        <BookOpen className="h-3.5 w-3.5 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-slate-800 truncate">{course.title}</p>
+                        <p className="text-xs text-slate-400 truncate">{course.instructor} · {course.subject}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-0.5 text-xs text-amber-500">
+                          <Star className="h-3 w-3 fill-amber-500" />
+                          {course.rating}
+                        </div>
+                        <Button
+                          variant="outline" size="icon"
+                          className="h-6 w-6 border-blue-300 text-blue-500 hover:bg-blue-50 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => addCourse(course.id)}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Right: Selected courses */}
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-base">推荐列表</CardTitle>
+                    <CardDescription>当前已选 {selectedCourseIds.length} / 8 门课程，按顺序展示在首页</CardDescription>
+                  </div>
+                  <Badge
+                    className={cn(
+                      "text-sm font-semibold",
+                      selectedCourseIds.length >= 8
+                        ? "bg-orange-100 text-orange-700 border-0"
+                        : "bg-blue-100 text-blue-700 border-0"
+                    )}
+                  >
+                    {selectedCourseIds.length}/8
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {selectedCourseIds.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-slate-400 border-2 border-dashed border-slate-200 rounded-lg">
+                    <Award className="h-8 w-8 mb-2 text-slate-300" />
+                    <p className="text-sm">暂无推荐课程</p>
+                    <p className="text-xs mt-0.5">从左侧课程库中添加</p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {selectedCourses.map((course, idx) => (
+                      <div
+                        key={course.id}
+                        className="flex items-center gap-3 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-colors"
+                      >
+                        <span className="text-xs font-bold text-slate-400 w-4 shrink-0 text-center">{idx + 1}</span>
+                        <div className={cn("w-8 h-8 rounded-lg shrink-0 flex items-center justify-center", course.coverGradient)}>
+                          <BookOpen className="h-3.5 w-3.5 text-white" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-800 truncate">{course.title}</p>
+                          <p className="text-xs text-slate-400 truncate">{course.instructor} · <Badge variant="outline" className="text-xs px-1 py-0 h-3.5 border-slate-200 text-slate-400">{course.subject}</Badge></p>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <Button
+                            variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-700"
+                            onClick={() => moveCourseUp(idx)} disabled={idx === 0}
+                          >
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-700"
+                            onClick={() => moveCourseDown(idx)} disabled={idx === selectedCourseIds.length - 1}
+                          >
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon" className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
+                            onClick={() => removeCourse(course.id)}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex justify-end pt-2">
+                  <Button onClick={saveCourses} className="gap-2">
+                    <Save className="h-4 w-4" />
+                    保存配置
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* ─── Tab 3: 横幅配置 ─── */}
+        <TabsContent value="hero" className="mt-6">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            {/* Form */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">横幅文案设置</CardTitle>
+                <CardDescription>编辑首页顶部 Hero 横幅的标题、副标题和按钮文案</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">主标题</Label>
+                  <Input
+                    value={heroForm.title}
+                    onChange={e => setHeroForm(prev => ({ ...prev, title: e.target.value }))}
+                    placeholder="例：专业教师的能力成长平台"
+                    className="text-sm"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">副标题说明</Label>
+                  <Textarea
+                    value={heroForm.subtitle}
+                    onChange={e => setHeroForm(prev => ({ ...prev, subtitle: e.target.value }))}
+                    placeholder="首页横幅的副标题说明文字..."
+                    className="text-sm min-h-20 resize-none"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">主按钮（蓝色）</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="text-xs text-slate-500 mb-1.5 block">按钮文案</Label>
+                      <Input
+                        value={heroForm.primaryBtnText}
+                        onChange={e => setHeroForm(prev => ({ ...prev, primaryBtnText: e.target.value }))}
+                        placeholder="开始探索课程"
+                        className="text-sm h-8"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500 mb-1.5 block">跳转链接</Label>
+                      <Input
+                        value={heroForm.primaryBtnLink}
+                        onChange={e => setHeroForm(prev => ({ ...prev, primaryBtnLink: e.target.value }))}
+                        placeholder="/courses"
+                        className="text-sm h-8"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">次级按钮（描边）</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="text-xs text-slate-500 mb-1.5 block">按钮文案</Label>
+                      <Input
+                        value={heroForm.secondaryBtnText}
+                        onChange={e => setHeroForm(prev => ({ ...prev, secondaryBtnText: e.target.value }))}
+                        placeholder="浏览热门专题"
+                        className="text-sm h-8"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500 mb-1.5 block">跳转链接</Label>
+                      <Input
+                        value={heroForm.secondaryBtnLink}
+                        onChange={e => setHeroForm(prev => ({ ...prev, secondaryBtnLink: e.target.value }))}
+                        placeholder="/series"
+                        className="text-sm h-8"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <Button onClick={saveHero} className="gap-2">
+                    <Save className="h-4 w-4" />
+                    保存配置
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Preview */}
+            <div className="space-y-4">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Eye className="h-4 w-4 text-slate-500" />
+                    实时预览
+                  </CardTitle>
+                  <CardDescription>根据当前填写内容预览首页横幅效果</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="relative bg-slate-900 text-white rounded-xl overflow-hidden px-6 py-8">
+                    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                      <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-primary/20 blur-3xl"></div>
+                      <div className="absolute top-1/2 left-1/4 w-32 h-32 rounded-full bg-indigo-500/20 blur-3xl"></div>
+                    </div>
+                    <div className="relative z-10 text-center space-y-3">
+                      <h2 className="text-lg font-bold leading-tight">
+                        {heroForm.title || <span className="text-slate-500 italic text-base">（主标题为空）</span>}
+                      </h2>
+                      <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
+                        {heroForm.subtitle || <span className="text-slate-500 italic">（副标题为空）</span>}
+                      </p>
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                        <div className="h-7 px-4 rounded-md bg-primary text-xs font-medium flex items-center">
+                          {heroForm.primaryBtnText || "主按钮"}
+                        </div>
+                        <div className="h-7 px-4 rounded-md border border-slate-600 text-xs font-medium text-white flex items-center">
+                          {heroForm.secondaryBtnText || "次级按钮"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-amber-100 bg-amber-50/40">
+                <CardContent className="pt-4 pb-3">
+                  <div className="flex gap-3 text-sm text-amber-700">
+                    <Star className="h-4 w-4 mt-0.5 shrink-0 text-amber-500 fill-amber-500" />
+                    <div>
+                      <p className="font-medium mb-0.5 text-xs">提示</p>
+                      <p className="text-amber-600 text-xs leading-relaxed">当用户有进行中的课程时，主按钮会自动变为「继续学习」，此处配置的主按钮文案将作为未登录或无学习记录时的默认展示。</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

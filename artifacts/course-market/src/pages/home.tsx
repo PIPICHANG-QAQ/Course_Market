@@ -1,5 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { mockCourses, mockSeries, mockLearningRecords } from "@/data/mockData";
+import { useHomepage } from "@/contexts/HomepageContext";
 import { CourseCard } from "@/components/cards/CourseCard";
 import { SeriesCard } from "@/components/cards/SeriesCard";
 import { Link } from "react-router-dom";
@@ -21,6 +22,7 @@ const subjectIcons: Record<string, React.ReactNode> = {
 
 export default function HomePage() {
   const { user } = useAuth();
+  const { config } = useHomepage();
 
   const inProgressRecords = mockLearningRecords.filter(r => !r.isCompleted && r.progress > 0);
   const inProgressCourses = inProgressRecords
@@ -28,9 +30,81 @@ export default function HomePage() {
     .filter(i => i.course)
     .slice(0, 2);
 
-  const recommendedCourses = mockCourses.filter(c => c.isRecommended).slice(0, 4);
-  const hotSeries = mockSeries.slice(0, 3);
-  const subjects = ["语文", "数学", "英语", "科学", "历史", "信息技术", "道德与法治", "美术"];
+  const recommendedCourses = config.recommendedCourseIds.length > 0
+    ? config.recommendedCourseIds.map(id => mockCourses.find(c => c.id === id)).filter(Boolean) as typeof mockCourses
+    : mockCourses.filter(c => c.isRecommended).slice(0, 4);
+
+  const hotSeriesList = config.hotSeriesIds.length > 0
+    ? config.hotSeriesIds.map(id => mockSeries.find(s => s.id === id)).filter(Boolean) as typeof mockSeries
+    : mockSeries.slice(0, 3);
+
+  const sortedSections = [...config.sections].sort((a, b) => a.order - b.order);
+
+  const { hero } = config;
+
+  const renderSection = (id: string) => {
+    switch (id) {
+      case "recommended_courses":
+        return recommendedCourses.length > 0 ? (
+          <section key="recommended_courses">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                <Award className="h-6 w-6 text-amber-500" /> 推荐课程
+              </h2>
+              <Link to="/courses" className="text-sm font-medium text-primary hover:underline flex items-center">
+                探索更多课程 <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {recommendedCourses.map((course) => (
+                <CourseCard key={course.id} course={course} />
+              ))}
+            </div>
+          </section>
+        ) : null;
+
+      case "subject_grid":
+        return (
+          <section key="subject_grid" className="bg-muted/30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-12 border-y border-border/50">
+            <div className="container mx-auto max-w-7xl">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground mb-8 text-center">按学科探索</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-4">
+                {["语文", "数学", "英语", "科学", "历史", "信息技术", "道德与法治", "美术"].map((subject) => (
+                  <Link key={subject} to={`/courses?subject=${subject}`} className="group flex flex-col items-center justify-center p-4 rounded-2xl bg-card border border-border/50 shadow-sm hover:shadow-md hover:border-primary/50 transition-all text-center">
+                    <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                      {subjectIcons[subject] || <BookOpen className="h-6 w-6" />}
+                    </div>
+                    <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{subject}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+
+      case "hot_series":
+        return hotSeriesList.length > 0 ? (
+          <section key="hot_series">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                <Layers className="h-6 w-6 text-indigo-500" /> 热门专题
+              </h2>
+              <Link to="/series" className="text-sm font-medium text-primary hover:underline flex items-center">
+                查看全部专题 <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {hotSeriesList.map((series) => (
+                <SeriesCard key={series.id} series={series} />
+              ))}
+            </div>
+          </section>
+        ) : null;
+
+      default:
+        return null;
+    }
+  };
 
   return (
     <div className="flex flex-col pb-16">
@@ -46,7 +120,7 @@ export default function HomePage() {
             transition={{ duration: 0.5 }}
             className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-6"
           >
-            专业教师的能力成长平台
+            {hero.title}
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -54,7 +128,7 @@ export default function HomePage() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="text-lg sm:text-xl text-slate-300 mb-10 max-w-2xl mx-auto"
           >
-            在这里，我们不仅提供高质量的课程视频，更提供完整的教学能力包：教案、课件、AI提示词、教学指南，助你快速落地课堂实践。
+            {hero.subtitle}
           </motion.p>
 
           <motion.div
@@ -72,11 +146,11 @@ export default function HomePage() {
               </Button>
             ) : (
               <Button asChild size="lg" className="bg-primary text-primary-foreground hover:bg-primary/90 h-12 px-8 text-base">
-                <Link to="/courses">开始探索课程</Link>
+                <Link to={hero.primaryBtnLink}>{hero.primaryBtnText}</Link>
               </Button>
             )}
             <Button asChild size="lg" variant="outline" className="border-slate-600 text-white hover:bg-slate-800 h-12 px-8 text-base bg-transparent backdrop-blur-sm">
-              <Link to="/series">浏览热门专题</Link>
+              <Link to={hero.secondaryBtnLink}>{hero.secondaryBtnText}</Link>
             </Button>
           </motion.div>
         </div>
@@ -103,53 +177,7 @@ export default function HomePage() {
           </section>
         )}
 
-        <section>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              <Award className="h-6 w-6 text-amber-500" /> 推荐课程
-            </h2>
-            <Link to="/courses" className="text-sm font-medium text-primary hover:underline flex items-center">
-              探索更多课程 <ArrowRight className="ml-1 h-4 w-4" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {recommendedCourses.map((course) => (
-              <CourseCard key={course.id} course={course} />
-            ))}
-          </div>
-        </section>
-
-        <section className="bg-muted/30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-12 border-y border-border/50">
-          <div className="container mx-auto max-w-7xl">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-8 text-center">按学科探索</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-4">
-              {subjects.map((subject) => (
-                <Link key={subject} to={`/courses?subject=${subject}`} className="group flex flex-col items-center justify-center p-4 rounded-2xl bg-card border border-border/50 shadow-sm hover:shadow-md hover:border-primary/50 transition-all text-center">
-                  <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    {subjectIcons[subject] || <BookOpen className="h-6 w-6" />}
-                  </div>
-                  <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{subject}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              <Layers className="h-6 w-6 text-indigo-500" /> 热门专题
-            </h2>
-            <Link to="/series" className="text-sm font-medium text-primary hover:underline flex items-center">
-              查看全部专题 <ArrowRight className="ml-1 h-4 w-4" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {hotSeries.map((series) => (
-              <SeriesCard key={series.id} series={series} />
-            ))}
-          </div>
-        </section>
+        {sortedSections.filter(s => s.enabled).map(s => renderSection(s.id))}
       </div>
     </div>
   );
