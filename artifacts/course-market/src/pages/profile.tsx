@@ -1,21 +1,29 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { mockLearningRecords } from "@/data/mockData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BookOpen, CheckCircle2, Heart, TrendingUp } from "lucide-react";
 
 export default function ProfilePage() {
   const { user } = useAuth();
 
   if (!user) return null;
 
+  const inProgressCount = mockLearningRecords.filter(r => !r.isCompleted && r.progress > 0).length;
+  const completedCount = mockLearningRecords.filter(r => r.isCompleted).length;
+  const favoritedCount = mockLearningRecords.filter(r => r.isFavorited).length;
+  const totalProgress = mockLearningRecords.length > 0
+    ? Math.round(mockLearningRecords.reduce((acc, r) => acc + r.progress, 0) / mockLearningRecords.length)
+    : 0;
+
   return (
     <div className="container mx-auto px-4 py-12 max-w-4xl">
       <div className="flex flex-col md:flex-row gap-8">
-        {/* Left Col - Avatar & Basic */}
-        <div className="w-full md:w-1/3 flex flex-col items-center">
+        <div className="w-full md:w-1/3 flex flex-col items-center gap-6">
           <Card className="w-full border-border/50 text-center pb-6">
             <CardHeader className="items-center pb-4">
               <Avatar className="w-24 h-24 border-4 border-muted/50 mb-2">
@@ -32,9 +40,46 @@ export default function ProfilePage() {
               <p className="text-sm text-muted-foreground">{user.email}</p>
             </CardContent>
           </Card>
+
+          <Card className="w-full border-border/50">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-primary" /> 学习统计
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-center justify-between py-2 border-b border-border/40">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <BookOpen className="h-4 w-4 text-blue-500" />
+                  <span>学习中</span>
+                </div>
+                <span className="font-semibold text-foreground">{inProgressCount} 门</span>
+              </div>
+              <div className="flex items-center justify-between py-2 border-b border-border/40">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  <span>已完成</span>
+                </div>
+                <span className="font-semibold text-foreground">{completedCount} 门</span>
+              </div>
+              <div className="flex items-center justify-between py-2 border-b border-border/40">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Heart className="h-4 w-4 text-rose-500" />
+                  <span>已收藏</span>
+                </div>
+                <span className="font-semibold text-foreground">{favoritedCount} 门</span>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <TrendingUp className="h-4 w-4 text-primary" />
+                  <span>平均进度</span>
+                </div>
+                <span className="font-semibold text-primary">{totalProgress}%</span>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Right Col - Details */}
         <div className="w-full md:w-2/3 space-y-6">
           <Card className="border-border/50">
             <CardHeader>
