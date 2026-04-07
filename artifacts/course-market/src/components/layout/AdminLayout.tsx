@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Database,
   Monitor,
+  Building2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -22,6 +23,7 @@ const navItems = [
   { href: "/admin/overview", label: "概览", icon: LayoutDashboard },
   { href: "/admin/courses", label: "课程管理", icon: BookOpen },
   { href: "/admin/series", label: "专题管理", icon: Layers },
+  { href: "/admin/organizations", label: "机构管理", icon: Building2 },
   { href: "/admin/users", label: "用户管理", icon: Users },
   { href: "/admin/reports", label: "数据报表", icon: BarChart2 },
   { href: "/admin/dictionary", label: "字典管理", icon: Database },

@@ -11,6 +11,7 @@ export type AdminUser = {
   status: "active" | "inactive";
   coursesCompleted: number;
   learningHours: number;
+  orgId: string;
 };
 
 export let mockAdminUsers: AdminUser[] = [
@@ -27,6 +28,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 8,
     learningHours: 42,
+    orgId: "org-1",
   },
   {
     id: "user-2",
@@ -35,12 +37,13 @@ export let mockAdminUsers: AdminUser[] = [
     role: "admin",
     avatarInitials: "张",
     subject: "综合",
-    school: "教育局",
+    school: "北京市教育委员会培训中心",
     gradeLevel: "全学段",
     joinedAt: "2024-01-15",
     status: "active",
     coursesCompleted: 14,
     learningHours: 86,
+    orgId: "org-12",
   },
   {
     id: "user-3",
@@ -55,6 +58,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 5,
     learningHours: 28,
+    orgId: "org-2",
   },
   {
     id: "user-4",
@@ -69,6 +73,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 3,
     learningHours: 15,
+    orgId: "org-3",
   },
   {
     id: "user-5",
@@ -83,6 +88,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 11,
     learningHours: 63,
+    orgId: "org-4",
   },
   {
     id: "user-6",
@@ -97,6 +103,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "inactive",
     coursesCompleted: 1,
     learningHours: 4,
+    orgId: "org-5",
   },
   {
     id: "user-7",
@@ -111,6 +118,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 6,
     learningHours: 31,
+    orgId: "org-6",
   },
   {
     id: "user-8",
@@ -125,6 +133,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 9,
     learningHours: 55,
+    orgId: "org-7",
   },
   {
     id: "user-9",
@@ -139,6 +148,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 2,
     learningHours: 9,
+    orgId: "org-8",
   },
   {
     id: "user-10",
@@ -153,6 +163,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "inactive",
     coursesCompleted: 4,
     learningHours: 22,
+    orgId: "org-9",
   },
   {
     id: "user-11",
@@ -167,6 +178,7 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 7,
     learningHours: 38,
+    orgId: "org-10",
   },
   {
     id: "user-12",
@@ -181,5 +193,6 @@ export let mockAdminUsers: AdminUser[] = [
     status: "active",
     coursesCompleted: 10,
     learningHours: 58,
+    orgId: "org-11",
   },
 ];

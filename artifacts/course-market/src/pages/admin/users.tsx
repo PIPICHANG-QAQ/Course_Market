@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { mockAdminUsers, AdminUser } from "@/data/adminUsers";
+import { mockOrganizations } from "@/data/adminOrgs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,9 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
+  Sheet, SheetContent, SheetHeader, SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose,
 } from "@/components/ui/dialog";
 import {
@@ -17,7 +21,11 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Pencil, Trash2, ShieldCheck, UserCheck, UserX } from "lucide-react";
+import {
+  Plus, Search, ShieldCheck, UserCheck, UserX, Pencil, Trash2, Eye,
+  BookOpen, Clock, Building2, GraduationCap, Tag,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const SUBJECTS = ["数学", "语文", "英语", "科学", "历史", "道德与法治", "信息技术", "美术", "综合"];
 const GRADES = ["小学", "初中", "高中", "全学段"];
@@ -30,6 +38,7 @@ type UserForm = {
   school: string;
   gradeLevel: string;
   status: "active" | "inactive";
+  orgId: string;
 };
 
 const defaultForm: UserForm = {
@@ -40,6 +49,20 @@ const defaultForm: UserForm = {
   school: "",
   gradeLevel: "全学段",
   status: "active",
+  orgId: "",
+};
+
+const AVATAR_PALETTE = [
+  "bg-blue-100 text-blue-700",
+  "bg-violet-100 text-violet-700",
+  "bg-emerald-100 text-emerald-700",
+  "bg-amber-100 text-amber-700",
+  "bg-rose-100 text-rose-700",
+  "bg-cyan-100 text-cyan-700",
+];
+const avatarColor = (id: string) => {
+  const idx = parseInt(id.replace("user-", ""), 10) % AVATAR_PALETTE.length;
+  return AVATAR_PALETTE[isNaN(idx) ? 0 : idx];
 };
 
 export default function AdminUsersPage() {
@@ -47,12 +70,15 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [drawerUser, setDrawerUser] = useState<AdminUser | null>(null);
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
-  const [roleToggleTarget, setRoleToggleTarget] = useState<AdminUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [roleToggleTarget, setRoleToggleTarget] = useState<AdminUser | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<UserForm>(defaultForm);
   const { toast } = useToast();
+
+  const getOrg = (orgId: string) => mockOrganizations.find(o => o.id === orgId);
 
   const filtered = users.filter(u => {
     const matchSearch = u.name.includes(search) || u.email.includes(search) || u.school.includes(search);
@@ -67,7 +93,8 @@ export default function AdminUsersPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (u: AdminUser) => {
+  const openEdit = (u: AdminUser, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setEditTarget(u);
     setForm({
       name: u.name,
@@ -77,6 +104,7 @@ export default function AdminUsersPage() {
       school: u.school,
       gradeLevel: u.gradeLevel,
       status: u.status,
+      orgId: u.orgId,
     });
     setDialogOpen(true);
   };
@@ -87,15 +115,13 @@ export default function AdminUsersPage() {
       return;
     }
     if (editTarget) {
-      setUsers(prev => prev.map(u =>
-        u.id === editTarget.id ? { ...u, ...form } : u
-      ));
+      setUsers(prev => prev.map(u => u.id === editTarget.id ? { ...u, ...form } : u));
+      if (drawerUser?.id === editTarget.id) setDrawerUser(u => u ? { ...u, ...form } : u);
       toast({ title: "用户信息已更新" });
     } else {
-      const initials = form.name.charAt(0);
       const newUser: AdminUser = {
         id: `user-${Date.now()}`,
-        avatarInitials: initials,
+        avatarInitials: form.name.charAt(0),
         joinedAt: new Date().toISOString().split("T")[0],
         coursesCompleted: 0,
         learningHours: 0,
@@ -110,23 +136,24 @@ export default function AdminUsersPage() {
   const handleDelete = () => {
     if (!deleteTarget) return;
     setUsers(prev => prev.filter(u => u.id !== deleteTarget.id));
+    if (drawerUser?.id === deleteTarget.id) setDrawerUser(null);
     toast({ title: "用户已删除", variant: "destructive" });
     setDeleteTarget(null);
   };
 
-  const toggleStatus = (u: AdminUser) => {
-    setUsers(prev => prev.map(user =>
-      user.id === u.id ? { ...user, status: user.status === "active" ? "inactive" : "active" } : user
-    ));
-    toast({ title: u.status === "active" ? "账号已停用" : "账号已启用" });
+  const toggleStatus = (u: AdminUser, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const next = u.status === "active" ? "inactive" : "active";
+    setUsers(prev => prev.map(user => user.id === u.id ? { ...user, status: next } : user));
+    if (drawerUser?.id === u.id) setDrawerUser(d => d ? { ...d, status: next } : d);
+    toast({ title: next === "active" ? "账号已启用" : "账号已停用" });
   };
 
   const confirmRoleToggle = () => {
     if (!roleToggleTarget) return;
     const newRole = roleToggleTarget.role === "admin" ? "teacher" : "admin";
-    setUsers(prev => prev.map(user =>
-      user.id === roleToggleTarget.id ? { ...user, role: newRole } : user
-    ));
+    setUsers(prev => prev.map(u => u.id === roleToggleTarget.id ? { ...u, role: newRole } : u));
+    if (drawerUser?.id === roleToggleTarget.id) setDrawerUser(d => d ? { ...d, role: newRole } : d);
     toast({ title: `已将 ${roleToggleTarget.name} 设为${newRole === "admin" ? "管理员" : "教师"}` });
     setRoleToggleTarget(null);
   };
@@ -161,7 +188,7 @@ export default function AdminUsersPage() {
                 className="pl-9"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {(["all", "teacher", "admin"] as const).map(r => (
                 <Button
                   key={r}
@@ -176,7 +203,7 @@ export default function AdminUsersPage() {
               <Button
                 variant={statusFilter === "inactive" ? "default" : "outline"}
                 size="sm"
-                onClick={() => setStatusFilter(statusFilter === "inactive" ? "all" : "inactive")}
+                onClick={() => setStatusFilter(s => s === "inactive" ? "all" : "inactive")}
                 className="text-xs"
               >
                 已停用
@@ -189,82 +216,93 @@ export default function AdminUsersPage() {
             <TableHeader>
               <TableRow className="bg-slate-50 hover:bg-slate-50">
                 <TableHead className="pl-6">用户</TableHead>
-                <TableHead>学校</TableHead>
+                <TableHead>所属机构</TableHead>
                 <TableHead>学科 / 学段</TableHead>
                 <TableHead>角色</TableHead>
                 <TableHead>状态</TableHead>
-                <TableHead>完课数</TableHead>
-                <TableHead>学时</TableHead>
                 <TableHead>注册日期</TableHead>
                 <TableHead className="text-right pr-6">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map(u => (
-                <TableRow key={u.id}>
-                  <TableCell className="pl-6">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8">
-                        <AvatarFallback className="bg-blue-100 text-blue-700 text-xs font-semibold">
-                          {u.avatarInitials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="text-sm font-medium text-slate-800">{u.name}</p>
-                        <p className="text-xs text-slate-400">{u.email}</p>
+              {filtered.map(u => {
+                const org = getOrg(u.orgId);
+                return (
+                  <TableRow
+                    key={u.id}
+                    className="cursor-pointer hover:bg-blue-50/30 transition-colors"
+                    onClick={() => setDrawerUser(u)}
+                  >
+                    <TableCell className="pl-6">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-8 w-8 shrink-0">
+                          <AvatarFallback className={cn("text-xs font-semibold", avatarColor(u.id))}>
+                            {u.avatarInitials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="text-sm font-medium text-slate-800">{u.name}</p>
+                          <p className="text-xs text-slate-400">{u.email}</p>
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600 max-w-[140px] truncate">{u.school}</TableCell>
-                  <TableCell>
-                    <p className="text-sm text-slate-600">{u.subject}</p>
-                    <p className="text-xs text-slate-400">{u.gradeLevel}</p>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={u.role === "admin" ? "default" : "secondary"}
-                      className="text-xs cursor-pointer"
-                      onClick={() => setRoleToggleTarget(u)}
-                    >
-                      {u.role === "admin" ? (
-                        <><ShieldCheck className="h-3 w-3 mr-1" />管理员</>
-                      ) : "教师"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <button
-                      onClick={() => toggleStatus(u)}
-                      className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium transition-colors ${
-                        u.status === "active"
-                          ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                          : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                      }`}
-                    >
-                      {u.status === "active" ? (
-                        <><UserCheck className="h-3 w-3" />活跃</>
+                    </TableCell>
+                    <TableCell>
+                      {org ? (
+                        <span className="text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                          {org.name}
+                        </span>
                       ) : (
-                        <><UserX className="h-3 w-3" />停用</>
+                        <span className="text-xs text-slate-400">—</span>
                       )}
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600">{u.coursesCompleted}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{u.learningHours}h</TableCell>
-                  <TableCell className="text-sm text-slate-400">{u.joinedAt}</TableCell>
-                  <TableCell className="text-right pr-6">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-blue-600" onClick={() => openEdit(u)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-red-600" onClick={() => setDeleteTarget(u)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm text-slate-600">{u.subject}</p>
+                      <p className="text-xs text-slate-400">{u.gradeLevel}</p>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={u.role === "admin" ? "default" : "secondary"}
+                        className="text-xs cursor-pointer hover:opacity-80"
+                        onClick={e => { e.stopPropagation(); setRoleToggleTarget(u); }}
+                      >
+                        {u.role === "admin" ? <><ShieldCheck className="h-3 w-3 mr-1" />管理员</> : "教师"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <button
+                        onClick={e => toggleStatus(u, e)}
+                        className={cn(
+                          "flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium transition-colors",
+                          u.status === "active"
+                            ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                        )}
+                      >
+                        {u.status === "active"
+                          ? <><UserCheck className="h-3 w-3" />活跃</>
+                          : <><UserX className="h-3 w-3" />停用</>}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-400">{u.joinedAt}</TableCell>
+                    <TableCell className="text-right pr-6" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600" onClick={() => setDrawerUser(u)}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600" onClick={e => openEdit(u, e)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-600" onClick={e => { e.stopPropagation(); setDeleteTarget(u); }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={7} className="text-center py-12 text-slate-400">
                     未找到相关用户
                   </TableCell>
                 </TableRow>
@@ -274,8 +312,115 @@ export default function AdminUsersPage() {
         </CardContent>
       </Card>
 
+      {/* ─── Detail Drawer ─── */}
+      <Sheet open={!!drawerUser} onOpenChange={open => !open && setDrawerUser(null)}>
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          {drawerUser && (() => {
+            const org = getOrg(drawerUser.orgId);
+            return (
+              <>
+                <SheetHeader className="pb-4 border-b border-slate-100">
+                  <div className="flex items-start gap-4">
+                    <Avatar className="h-14 w-14 shrink-0">
+                      <AvatarFallback className={cn("text-2xl font-bold", avatarColor(drawerUser.id))}>
+                        {drawerUser.avatarInitials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <SheetTitle className="text-lg font-bold text-slate-900">{drawerUser.name}</SheetTitle>
+                      <p className="text-sm text-slate-400">{drawerUser.email}</p>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <Badge variant={drawerUser.role === "admin" ? "default" : "secondary"} className="text-xs">
+                          {drawerUser.role === "admin" ? <><ShieldCheck className="h-3 w-3 mr-1" />管理员</> : "教师"}
+                        </Badge>
+                        <span className={cn(
+                          "text-xs px-2 py-0.5 rounded-full font-medium",
+                          drawerUser.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
+                        )}>
+                          {drawerUser.status === "active" ? "活跃" : "停用"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </SheetHeader>
+
+                <div className="py-4 space-y-5">
+                  {/* Quick actions */}
+                  <div className="flex gap-2 flex-wrap">
+                    <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => toggleStatus(drawerUser)}>
+                      {drawerUser.status === "active" ? <><UserX className="h-3.5 w-3.5" />停用账号</> : <><UserCheck className="h-3.5 w-3.5" />启用账号</>}
+                    </Button>
+                    <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setRoleToggleTarget(drawerUser)}>
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {drawerUser.role === "admin" ? "设为教师" : "设为管理员"}
+                    </Button>
+                    <Button size="sm" variant="outline" className="gap-1.5 text-xs ml-auto" onClick={() => openEdit(drawerUser)}>
+                      <Pencil className="h-3.5 w-3.5" />编辑
+                    </Button>
+                  </div>
+
+                  {/* Learning stats */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                      <div className="flex items-center gap-1.5 text-xs text-blue-500 mb-1">
+                        <BookOpen className="h-3.5 w-3.5" />完课数
+                      </div>
+                      <p className="text-2xl font-bold text-blue-700">{drawerUser.coursesCompleted}</p>
+                      <p className="text-xs text-blue-400">门课程</p>
+                    </div>
+                    <div className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3">
+                      <div className="flex items-center gap-1.5 text-xs text-indigo-500 mb-1">
+                        <Clock className="h-3.5 w-3.5" />学习时长
+                      </div>
+                      <p className="text-2xl font-bold text-indigo-700">{drawerUser.learningHours}</p>
+                      <p className="text-xs text-indigo-400">小时</p>
+                    </div>
+                  </div>
+
+                  {/* Basic info */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide">基本信息</h3>
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/50 divide-y divide-slate-100">
+                      <InfoRow icon={<Building2 className="h-3.5 w-3.5 text-slate-400" />} label="所属机构">
+                        {org ? (
+                          <span className="text-sm text-slate-700">{org.name}
+                            <span className="text-xs text-slate-400 ml-1.5">({org.type})</span>
+                          </span>
+                        ) : <span className="text-slate-400">未分配</span>}
+                      </InfoRow>
+                      <InfoRow icon={<Tag className="h-3.5 w-3.5 text-slate-400" />} label="学科">
+                        <span className="text-sm text-slate-700">{drawerUser.subject}</span>
+                      </InfoRow>
+                      <InfoRow icon={<GraduationCap className="h-3.5 w-3.5 text-slate-400" />} label="学段">
+                        <span className="text-sm text-slate-700">{drawerUser.gradeLevel}</span>
+                      </InfoRow>
+                      <InfoRow icon={<UserCheck className="h-3.5 w-3.5 text-slate-400" />} label="注册日期">
+                        <span className="text-sm text-slate-700">{drawerUser.joinedAt}</span>
+                      </InfoRow>
+                    </div>
+                  </div>
+
+                  {/* Danger zone */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50 gap-1.5 w-full justify-start"
+                      onClick={() => setDeleteTarget(drawerUser)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />删除用户
+                    </Button>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </SheetContent>
+      </Sheet>
+
+      {/* ─── Create / Edit Dialog ─── */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editTarget ? "编辑用户" : "添加用户"}</DialogTitle>
           </DialogHeader>
@@ -311,8 +456,21 @@ export default function AdminUsersPage() {
               </select>
             </div>
             <div className="sm:col-span-2 space-y-1.5">
-              <Label>学校</Label>
-              <Input value={form.school} onChange={e => setForm(f => ({ ...f, school: e.target.value }))} placeholder="所在学校" />
+              <Label>所属机构</Label>
+              <select
+                className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
+                value={form.orgId}
+                onChange={e => setForm(f => ({ ...f, orgId: e.target.value }))}
+              >
+                <option value="">— 不指定机构 —</option>
+                {mockOrganizations.map(o => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2 space-y-1.5">
+              <Label>学校名称</Label>
+              <Input value={form.school} onChange={e => setForm(f => ({ ...f, school: e.target.value }))} placeholder="所在学校（可与机构不同）" />
             </div>
             <div className="space-y-1.5">
               <Label>学科</Label>
@@ -344,6 +502,7 @@ export default function AdminUsersPage() {
         </DialogContent>
       </Dialog>
 
+      {/* ─── Delete Confirm ─── */}
       <AlertDialog open={!!deleteTarget} onOpenChange={open => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -361,14 +520,14 @@ export default function AdminUsersPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* ─── Role Toggle Confirm ─── */}
       <AlertDialog open={!!roleToggleTarget} onOpenChange={open => !open && setRoleToggleTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>确认切换角色？</AlertDialogTitle>
             <AlertDialogDescription>
               即将将「{roleToggleTarget?.name}」的角色从
-              {roleToggleTarget?.role === "admin" ? "管理员切换为教师" : "教师切换为管理员"}，
-              请确认此操作。
+              {roleToggleTarget?.role === "admin" ? "管理员切换为教师" : "教师切换为管理员"}，请确认此操作。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -377,6 +536,18 @@ export default function AdminUsersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2.5 px-3 py-2.5">
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <div className="flex-1 min-w-0">
+        <span className="text-xs text-slate-400 block">{label}</span>
+        {children}
+      </div>
     </div>
   );
 }

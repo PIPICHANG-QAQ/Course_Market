@@ -26,6 +26,7 @@ import AdminOverviewPage from "@/pages/admin/overview";
 import AdminCoursesPage from "@/pages/admin/courses";
 import AdminSeriesPage from "@/pages/admin/series";
 import AdminUsersPage from "@/pages/admin/users";
+import AdminOrganizationsPage from "@/pages/admin/organizations";
 import AdminReportsPage from "@/pages/admin/reports";
 import AdminDictionaryPage from "@/pages/admin/dictionary";
 import AdminHomepagePage from "@/pages/admin/homepage";
@@ -83,6 +84,7 @@ function Router() {
         <Route path="/admin/courses/:id" element={<AdminRoute><AdminCoursesPage /></AdminRoute>} />
         <Route path="/admin/series" element={<AdminRoute><AdminSeriesPage /></AdminRoute>} />
         <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+        <Route path="/admin/organizations" element={<AdminRoute><AdminOrganizationsPage /></AdminRoute>} />
         <Route path="/admin/reports" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
         <Route path="/admin/dictionary" element={<AdminRoute><AdminDictionaryPage /></AdminRoute>} />
         <Route path="/admin/homepage" element={<AdminRoute><AdminHomepagePage /></AdminRoute>} />
