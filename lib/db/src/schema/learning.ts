@@ -1,5 +1,5 @@
-import { pgTable, uuid, text, varchar, integer, boolean, timestamp, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { pgTable, uuid, text, varchar, integer, boolean, timestamp, jsonb, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { users } from "./users";
@@ -17,6 +17,7 @@ export const learningRecords = pgTable("learning_records", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("learning_records_user_course_idx").on(table.userId, table.courseId),
+  check("learning_records_progress_check", sql`${table.progress} >= 0 AND ${table.progress} <= 100`),
 ]);
 
 export const learningRecordsRelations = relations(learningRecords, ({ one }) => ({
@@ -34,6 +35,7 @@ export const courseRatings = pgTable("course_ratings", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("course_ratings_course_user_idx").on(table.courseId, table.userId),
+  check("course_ratings_stars_check", sql`${table.stars} >= 1 AND ${table.stars} <= 5`),
 ]);
 
 export const courseRatingsRelations = relations(courseRatings, ({ one }) => ({

@@ -1,4 +1,4 @@
-import { pgTable, uuid, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, jsonb, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -17,6 +17,7 @@ export type HomepageStats = {
 
 export const homepageConfig = pgTable("homepage_config", {
   id: uuid("id").defaultRandom().primaryKey(),
+  key: varchar("key", { length: 50 }).notNull().unique().default("singleton"),
   hero: jsonb("hero").$type<HomepageHero>().notNull(),
   stats: jsonb("stats").$type<HomepageStats>().notNull(),
   featuredCourseIds: jsonb("featured_course_ids").$type<string[]>().notNull().default([]),

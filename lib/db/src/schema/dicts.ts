@@ -5,8 +5,10 @@ import { z } from "zod/v4";
 
 export const dictGroups = pgTable("dict_groups", {
   id: uuid("id").defaultRandom().primaryKey(),
+  code: varchar("code", { length: 100 }).notNull().unique(),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
+  enabled: boolean("enabled").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
