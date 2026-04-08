@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "XsNSfG6hm-IjSJhVx-8af"
+uri = "file://课程超市产品说明文档.md"
+type = "text"
+title = "课程超市 — 产品说明文档"
