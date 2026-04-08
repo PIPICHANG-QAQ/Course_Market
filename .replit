@@ -24,3 +24,8 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+JWT_SECRET = "rjwI3QhirnBFHOtzZeX0VV0tQOP7ZD3dEMDPJa1iMSJdQhunZwP30gRUYdCQlgUN"
