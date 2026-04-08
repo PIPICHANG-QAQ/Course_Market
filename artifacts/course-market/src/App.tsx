@@ -35,7 +35,7 @@ import AdminReportsPage from "@/pages/admin/reports";
 import AdminDictionaryPage from "@/pages/admin/dictionary";
 import AdminHomepagePage from "@/pages/admin/homepage";
 
-import { CreatorCoursesProvider } from "@/contexts/CreatorCoursesContext";
+import { CreatorCoursesProvider, useCreatorCourses } from "@/contexts/CreatorCoursesContext";
 
 const queryClient = new QueryClient();
 
@@ -74,7 +74,8 @@ function CreatorRoute({ children }: { children: React.ReactNode }) {
 }
 
 function CreatorSpaceUploadPage() {
-  return <AdminCourseEditorForCreator allCourses={[]} onSave={() => {}} basePath="/creator-space/courses" />;
+  const { courses, refetch } = useCreatorCourses();
+  return <AdminCourseEditorForCreator allCourses={courses} onSave={refetch} basePath="/creator-space/courses" />;
 }
 
 function CreatorSpaceRoutes() {

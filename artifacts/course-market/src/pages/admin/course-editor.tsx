@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useGetCourse, useCreateCourse, useUpdateCourse, type CourseDetailResponse, type SectionResponse, type LectureResponse, type MaterialResponse, type CourseListItem, type CertificateConfigResponse } from "@workspace/api-client-react";
 import { useDict } from "@/contexts/DictContext";
@@ -155,23 +155,25 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     attachments: [], requiredLectureIds: [],
   });
 
-  if (existingDetail && !formInit) {
-    setFormInit(true);
-    setForm({
-      title: existingDetail.title, instructor: existingDetail.instructor,
-      instructorTitle: existingDetail.instructorTitle ?? "", instructorBio: existingDetail.instructorBio ?? "",
-      subject: existingDetail.subject, gradeLevel: existingDetail.gradeLevel,
-      courseType: existingDetail.courseType, level: existingDetail.level, tags: [...existingDetail.tags],
-      description: existingDetail.description, whatYouLearn: [...(existingDetail.whatYouLearn ?? [])],
-      requirements: [...(existingDetail.requirements ?? [])], targetAudience: [...(existingDetail.targetAudience ?? [])],
-      duration: existingDetail.duration, status: existingDetail.status,
-      sections: JSON.parse(JSON.stringify(existingDetail.sections)),
-      certificate: existingDetail.certificate ? { ...existingDetail.certificate } : { enabled: false, mode: "template", title: "", description: "", issuer: "", sealText: "" },
-      coverGradient: existingDetail.coverGradient, relatedCourseIds: [...(existingDetail.relatedCourseIds ?? [])],
-      attachments: [...existingDetail.attachments],
-      requiredLectureIds: [...(existingDetail.requiredLectureIds ?? [])],
-    });
-  }
+  useEffect(() => {
+    if (existingDetail && !formInit) {
+      setFormInit(true);
+      setForm({
+        title: existingDetail.title, instructor: existingDetail.instructor,
+        instructorTitle: existingDetail.instructorTitle ?? "", instructorBio: existingDetail.instructorBio ?? "",
+        subject: existingDetail.subject, gradeLevel: existingDetail.gradeLevel,
+        courseType: existingDetail.courseType, level: existingDetail.level, tags: [...existingDetail.tags],
+        description: existingDetail.description, whatYouLearn: [...(existingDetail.whatYouLearn ?? [])],
+        requirements: [...(existingDetail.requirements ?? [])], targetAudience: [...(existingDetail.targetAudience ?? [])],
+        duration: existingDetail.duration, status: existingDetail.status,
+        sections: JSON.parse(JSON.stringify(existingDetail.sections)),
+        certificate: existingDetail.certificate ? { ...existingDetail.certificate } : { enabled: false, mode: "template", title: "", description: "", issuer: "", sealText: "" },
+        coverGradient: existingDetail.coverGradient, relatedCourseIds: [...(existingDetail.relatedCourseIds ?? [])],
+        attachments: [...existingDetail.attachments],
+        requiredLectureIds: [...(existingDetail.requiredLectureIds ?? [])],
+      });
+    }
+  }, [existingDetail, formInit]);
 
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingLectureId, setEditingLectureId] = useState<string | null>(null);
