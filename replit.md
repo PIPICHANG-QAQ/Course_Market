@@ -83,12 +83,34 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Type**: Express 5 backend
 - **Preview path**: `/api`
 
+## Database Schema (`lib/db`)
+
+14 PostgreSQL tables defined via Drizzle ORM in `lib/db/src/schema/`:
+- **organizations** — school/institution records (12 orgs)
+- **users** — teacher/admin/creator accounts (13 users), FK → organizations
+- **courses** — 14 courses with metadata, tags (jsonb), related_course_ids (jsonb)
+- **course_sections** — sections within a course, FK → courses
+- **course_lectures** — lectures within a section, FK → course_sections
+- **course_materials** — downloadable files per lecture, FK → course_lectures
+- **course_attachments** — course-level downloadable resources, FK → courses
+- **course_certificates** — 1:1 with course, template/custom mode
+- **learning_records** — user progress per course, unique(user_id, course_id)
+- **course_ratings** — user reviews, unique(course_id, user_id)
+- **series** — curated course collections with course_ids (jsonb)
+- **dict_groups** — dictionary category groups (4 groups)
+- **dict_items** — dictionary entries with dict_code, label, value (62 items)
+- **homepage_config** — singleton row for hero, stats, featured courses
+
+Schema files: `organizations.ts`, `users.ts`, `courses.ts`, `learning.ts`, `series.ts`, `dicts.ts`, `homepage.ts`
+Seed script: `lib/db/src/seed.ts` (idempotent: truncates + re-inserts)
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/db run seed` — seed database with mock data
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 - `pnpm --filter @workspace/course-market run dev` — run course market frontend locally
 
