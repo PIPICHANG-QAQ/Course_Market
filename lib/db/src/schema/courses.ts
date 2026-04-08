@@ -2,9 +2,11 @@ import { pgTable, uuid, text, varchar, integer, real, boolean, timestamp, jsonb,
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { users } from "./users";
 
 export const courses = pgTable("courses", {
   id: uuid("id").defaultRandom().primaryKey(),
+  creatorId: uuid("creator_id").references(() => users.id),
   title: varchar("title", { length: 500 }).notNull(),
   instructor: varchar("instructor", { length: 100 }).notNull(),
   instructorTitle: varchar("instructor_title", { length: 255 }).notNull().default(""),

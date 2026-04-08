@@ -3,7 +3,6 @@ import { eq, ilike, and, or, sql, SQL } from "drizzle-orm";
 import {
   db,
   courses,
-  users,
 } from "@workspace/db";
 import {
   ListCoursesQueryParams,
@@ -81,20 +80,32 @@ router.post("/courses", requireAuth, requireRole("admin", "creator"), async (req
     return;
   }
 
-  const [user] = await db
-    .select({ name: users.name })
-    .from(users)
-    .where(eq(users.id, req.user!.userId))
-    .limit(1);
-
-  const courseData = {
+  const [created] = await db.insert(courses).values({
     ...parsed.data,
-    instructor: parsed.data.instructor || user?.name || "",
-  };
-
-  const [created] = await db.insert(courses).values(courseData).returning();
+    creatorId: req.user!.userId,
+  }).returning();
   res.status(201).json({ ...created, sections: [], attachments: [], certificate: null });
 });
+
+async function verifyOwnership(courseId: string, userId: string, role: string, res: any): Promise<boolean> {
+  const [existing] = await db
+    .select({ creatorId: courses.creatorId })
+    .from(courses)
+    .where(eq(courses.id, courseId))
+    .limit(1);
+
+  if (!existing) {
+    res.status(404).json({ error: "Course not found" });
+    return false;
+  }
+
+  if (role === "creator" && existing.creatorId !== userId) {
+    res.status(403).json({ error: "You can only modify your own courses" });
+    return false;
+  }
+
+  return true;
+}
 
 router.put("/courses/:id", requireAuth, requireRole("admin", "creator"), async (req, res) => {
   const parsed = UpdateCourseBody.safeParse(req.body);
@@ -103,28 +114,8 @@ router.put("/courses/:id", requireAuth, requireRole("admin", "creator"), async (
     return;
   }
 
-  const [existing] = await db
-    .select({ instructor: courses.instructor })
-    .from(courses)
-    .where(eq(courses.id, req.params.id))
-    .limit(1);
-
-  if (!existing) {
-    res.status(404).json({ error: "Course not found" });
-    return;
-  }
-
-  if (req.user!.role === "creator") {
-    const [user] = await db
-      .select({ name: users.name })
-      .from(users)
-      .where(eq(users.id, req.user!.userId))
-      .limit(1);
-    if (existing.instructor !== user?.name) {
-      res.status(403).json({ error: "You can only edit your own courses" });
-      return;
-    }
-  }
+  const allowed = await verifyOwnership(req.params.id, req.user!.userId, req.user!.role, res);
+  if (!allowed) return;
 
   const [updated] = await db
     .update(courses)
@@ -147,28 +138,8 @@ router.put("/courses/:id", requireAuth, requireRole("admin", "creator"), async (
 });
 
 router.delete("/courses/:id", requireAuth, requireRole("admin", "creator"), async (req, res) => {
-  const [existing] = await db
-    .select({ instructor: courses.instructor })
-    .from(courses)
-    .where(eq(courses.id, req.params.id))
-    .limit(1);
-
-  if (!existing) {
-    res.status(404).json({ error: "Course not found" });
-    return;
-  }
-
-  if (req.user!.role === "creator") {
-    const [user] = await db
-      .select({ name: users.name })
-      .from(users)
-      .where(eq(users.id, req.user!.userId))
-      .limit(1);
-    if (existing.instructor !== user?.name) {
-      res.status(403).json({ error: "You can only delete your own courses" });
-      return;
-    }
-  }
+  const allowed = await verifyOwnership(req.params.id, req.user!.userId, req.user!.role, res);
+  if (!allowed) return;
 
   await db.delete(courses).where(eq(courses.id, req.params.id));
   res.status(204).send();
