@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { sql } from "drizzle-orm";
-import crypto from "crypto";
+import bcrypt from "bcryptjs";
 import * as schema from "./schema";
 import { mockCourses, mockSeries, mockLearningRecords } from "../../../artifacts/course-market/src/data/mockData";
 import { mockAdminUsers } from "../../../artifacts/course-market/src/data/adminUsers";
@@ -24,7 +24,7 @@ const SECTION_IDS: Record<string, string> = {};
 const LECTURE_IDS: Record<string, string> = {};
 
 function hashPassword(plain: string): string {
-  return crypto.createHash("sha256").update(plain).digest("hex");
+  return bcrypt.hashSync(plain, 10);
 }
 
 async function seed() {
