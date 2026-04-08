@@ -1000,3 +1000,40 @@ export const GetCertificateResponse = zod.object({
     customFileType: zod.string().nullish(),
   }),
 });
+
+/**
+ * @summary Get creator workspace statistics
+ */
+export const GetCreatorStatsResponse = zod.object({
+  totalCourses: zod.number(),
+  publishedCourses: zod.number(),
+  totalEnrollments: zod.number(),
+  avgRating: zod.number(),
+});
+
+/**
+ * @summary List creator's own courses
+ */
+export const GetCreatorCoursesResponseItem = zod.object({
+  id: zod.string(),
+  title: zod.string(),
+  instructor: zod.string(),
+  subject: zod.string(),
+  gradeLevel: zod.string(),
+  courseType: zod.string(),
+  level: zod.string(),
+  tags: zod.array(zod.string()),
+  duration: zod.string(),
+  lessonCount: zod.number(),
+  enrollCount: zod.number(),
+  rating: zod.number(),
+  ratingCount: zod.number(),
+  coverGradient: zod.string(),
+  isFeatured: zod.boolean(),
+  isRecommended: zod.boolean(),
+  status: zod.string(),
+  description: zod.string().optional(),
+});
+export const GetCreatorCoursesResponse = zod.array(
+  GetCreatorCoursesResponseItem,
+);

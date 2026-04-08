@@ -30,6 +30,8 @@ tags:
     description: Homepage configuration (admin)
   - name: certificates
     description: Certificates
+  - name: creator
+    description: Creator workspace
 
 paths:
   /healthz:
@@ -789,6 +791,34 @@ paths:
                 $ref: "#/components/schemas/CertificateResponse"
         "404":
           description: No certificate available
+
+  /creator/stats:
+    get:
+      operationId: getCreatorStats
+      tags: [creator]
+      summary: Get creator workspace statistics
+      responses:
+        "200":
+          description: Creator stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatorStatsResponse"
+
+  /creator/courses:
+    get:
+      operationId: getCreatorCourses
+      tags: [creator]
+      summary: List creator's own courses
+      responses:
+        "200":
+          description: Creator's courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourseListItem"
 
 components:
   schemas:
@@ -1729,3 +1759,16 @@ components:
         certificate:
           $ref: "#/components/schemas/CertificateConfigResponse"
       required: [courseId, courseTitle, userName, completedAt, certificate]
+
+    CreatorStatsResponse:
+      type: object
+      properties:
+        totalCourses:
+          type: integer
+        publishedCourses:
+          type: integer
+        totalEnrollments:
+          type: integer
+        avgRating:
+          type: number
+      required: [totalCourses, publishedCourses, totalEnrollments, avgRating]

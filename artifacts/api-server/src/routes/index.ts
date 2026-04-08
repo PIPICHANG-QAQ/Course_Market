@@ -10,6 +10,7 @@ import organizationsRouter from "./organizations";
 import dictionaryRouter from "./dictionary";
 import homepageRouter from "./homepage";
 import certificatesRouter from "./certificates";
+import creatorRouter from "./creator";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(organizationsRouter);
 router.use(dictionaryRouter);
 router.use(homepageRouter);
 router.use(certificatesRouter);
+router.use(creatorRouter);
 
 export default router;

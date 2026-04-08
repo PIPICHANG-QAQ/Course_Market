@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { eq, ilike, and, or, sql, SQL } from "drizzle-orm";
 import {
   db,
@@ -87,7 +87,7 @@ router.post("/courses", requireAuth, requireRole("admin", "creator"), async (req
   res.status(201).json({ ...created, sections: [], attachments: [], certificate: null });
 });
 
-async function verifyOwnership(courseId: string, userId: string, role: string, res: any): Promise<boolean> {
+async function verifyOwnership(courseId: string, userId: string, role: string, res: Response): Promise<boolean> {
   const [existing] = await db
     .select({ creatorId: courses.creatorId })
     .from(courses)

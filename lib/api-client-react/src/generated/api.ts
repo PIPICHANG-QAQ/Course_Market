@@ -19,6 +19,7 @@ import type {
 import type {
   CertificateResponse,
   CourseDetailResponse,
+  CourseListItem,
   CourseListResponse,
   CreateCourseRequest,
   CreateDictGroupRequest,
@@ -27,6 +28,7 @@ import type {
   CreateRatingRequest,
   CreateSeriesRequest,
   CreateUserRequest,
+  CreatorStatsResponse,
   DictGroupResponse,
   DictItemResponse,
   EnrollRequest,
@@ -3341,6 +3343,156 @@ export function useGetCertificate<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetCertificateQueryOptions(courseId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get creator workspace statistics
+ */
+export const getGetCreatorStatsUrl = () => {
+  return `/api/creator/stats`;
+};
+
+export const getCreatorStats = async (
+  options?: RequestInit,
+): Promise<CreatorStatsResponse> => {
+  return customFetch<CreatorStatsResponse>(getGetCreatorStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCreatorStatsQueryKey = () => {
+  return [`/api/creator/stats`] as const;
+};
+
+export const getGetCreatorStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCreatorStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCreatorStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCreatorStatsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCreatorStats>>> = ({
+    signal,
+  }) => getCreatorStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCreatorStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCreatorStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCreatorStats>>
+>;
+export type GetCreatorStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get creator workspace statistics
+ */
+
+export function useGetCreatorStats<
+  TData = Awaited<ReturnType<typeof getCreatorStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCreatorStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCreatorStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List creator's own courses
+ */
+export const getGetCreatorCoursesUrl = () => {
+  return `/api/creator/courses`;
+};
+
+export const getCreatorCourses = async (
+  options?: RequestInit,
+): Promise<CourseListItem[]> => {
+  return customFetch<CourseListItem[]>(getGetCreatorCoursesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCreatorCoursesQueryKey = () => {
+  return [`/api/creator/courses`] as const;
+};
+
+export const getGetCreatorCoursesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCreatorCourses>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCreatorCourses>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCreatorCoursesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCreatorCourses>>
+  > = ({ signal }) => getCreatorCourses({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCreatorCourses>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCreatorCoursesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCreatorCourses>>
+>;
+export type GetCreatorCoursesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List creator's own courses
+ */
+
+export function useGetCreatorCourses<
+  TData = Awaited<ReturnType<typeof getCreatorCourses>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCreatorCourses>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCreatorCoursesQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

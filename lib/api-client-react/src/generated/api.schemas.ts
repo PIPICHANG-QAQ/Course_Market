@@ -458,6 +458,13 @@ export interface CertificateResponse {
   certificate: CertificateConfigResponse;
 }
 
+export interface CreatorStatsResponse {
+  totalCourses: number;
+  publishedCourses: number;
+  totalEnrollments: number;
+  avgRating: number;
+}
+
 export type ListUsersParams = {
   page?: number;
   limit?: number;

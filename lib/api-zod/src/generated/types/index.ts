@@ -19,6 +19,7 @@ export * from "./createOrgRequest";
 export * from "./createRatingRequest";
 export * from "./createSeriesRequest";
 export * from "./createUserRequest";
+export * from "./creatorStatsResponse";
 export * from "./dictGroupResponse";
 export * from "./dictItemResponse";
 export * from "./enrollRequest";
