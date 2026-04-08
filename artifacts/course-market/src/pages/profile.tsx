@@ -1,5 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { mockLearningRecords } from "@/data/mockData";
+import { useLearning } from "@/contexts/LearningContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -10,14 +10,15 @@ import { BookOpen, CheckCircle2, Heart, TrendingUp } from "lucide-react";
 
 export default function ProfilePage() {
   const { user } = useAuth();
+  const { records } = useLearning();
 
   if (!user) return null;
 
-  const inProgressCount = mockLearningRecords.filter(r => !r.isCompleted && r.progress > 0).length;
-  const completedCount = mockLearningRecords.filter(r => r.isCompleted).length;
-  const favoritedCount = mockLearningRecords.filter(r => r.isFavorited).length;
-  const totalProgress = mockLearningRecords.length > 0
-    ? Math.round(mockLearningRecords.reduce((acc, r) => acc + r.progress, 0) / mockLearningRecords.length)
+  const inProgressCount = records.filter(r => !r.isCompleted && r.progress > 0).length;
+  const completedCount = records.filter(r => r.isCompleted).length;
+  const favoritedCount = records.filter(r => r.isFavorited).length;
+  const totalProgress = records.length > 0
+    ? Math.round(records.reduce((acc, r) => acc + r.progress, 0) / records.length)
     : 0;
 
   return (
@@ -33,7 +34,7 @@ export default function ProfilePage() {
               </Avatar>
               <CardTitle className="text-xl">{user.name}</CardTitle>
               <Badge variant="secondary" className="mt-1 bg-primary/10 text-primary font-normal">
-                {user.role === 'teacher' ? '认证教师' : '管理员'}
+                {user.role === 'teacher' ? '认证教师' : user.role === 'creator' ? '课程创作者' : '管理员'}
               </Badge>
             </CardHeader>
             <CardContent>
@@ -97,11 +98,11 @@ export default function ProfilePage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="school">所在学校</Label>
-                  <Input id="school" defaultValue="第一实验小学" />
+                  <Input id="school" defaultValue={user.school ?? ""} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="subject">任教学科</Label>
-                  <Input id="subject" defaultValue="数学" />
+                  <Input id="subject" defaultValue={user.subject ?? ""} />
                 </div>
               </div>
               <Button className="mt-4">保存修改</Button>

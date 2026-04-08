@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { mockCourses } from "@/data/mockData";
+import { useListCourses } from "@workspace/api-client-react";
 import { CourseCard } from "@/components/cards/CourseCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ const filterOptions = {
 
 export default function CourseListPage() {
   const [searchParams] = useSearchParams();
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const allCourses = courseData?.data ?? [];
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const [filters, setFilters] = useState<Record<string, string[]>>({
@@ -42,7 +44,7 @@ export default function CourseListPage() {
   };
 
   const filteredCourses = useMemo(() => {
-    return mockCourses.filter(course => {
+    return allCourses.filter(course => {
       if (searchQuery && !course.title.toLowerCase().includes(searchQuery.toLowerCase()) && !course.instructor.toLowerCase().includes(searchQuery.toLowerCase())) {
         return false;
       }
@@ -60,7 +62,7 @@ export default function CourseListPage() {
       }
       return true;
     });
-  }, [searchQuery, filters]);
+  }, [allCourses, searchQuery, filters]);
 
   const activeFilterCount = Object.values(filters).reduce((acc, val) => acc + val.length, 0);
 

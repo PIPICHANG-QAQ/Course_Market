@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDict } from "@/contexts/DictContext";
-import { DictGroup, Dict, DictItem } from "@/data/dictData";
+import type { DictGroupResponse, DictItemResponse } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,7 +30,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  ChevronRight,
   Layers,
   Tag,
   ArrowUp,
@@ -40,183 +39,206 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type EditingGroup = Partial<DictGroup> & { isNew?: boolean };
-type EditingDict = Partial<Dict> & { isNew?: boolean };
-type EditingItem = Partial<DictItem> & { isNew?: boolean };
+type EditingGroup = {
+  isNew: boolean;
+  id?: string;
+  code: string;
+  name: string;
+  description: string;
+};
+
+type EditingItem = {
+  isNew: boolean;
+  id?: string;
+  groupCode: string;
+  label: string;
+  value: string;
+  sortOrder: number;
+  enabled: boolean;
+  description: string;
+  color?: string;
+};
 
 export default function AdminDictionaryPage() {
   const {
-    groups, dicts,
-    getDictsByGroup, getDictItems,
-    addGroup, updateGroup, deleteGroup,
-    addDict, updateDict, deleteDict,
-    addItem, updateItem, deleteItem, reorderItems,
+    groups,
+    getDictItems,
+    addGroup,
+    updateGroup,
+    deleteGroup,
+    addItem,
+    updateItemById,
+    deleteItemById,
+    refetch,
   } = useDict();
   const { toast } = useToast();
 
   const [selectedGroupId, setSelectedGroupId] = useState<string>(groups[0]?.id ?? "");
-  const [selectedDictId, setSelectedDictId] = useState<string>("");
 
-  const [groupDialog, setGroupDialog] = useState<{ open: boolean; data: EditingGroup }>({
-    open: false, data: {},
+  const [groupDialog, setGroupDialog] = useState<{ open: boolean; data: EditingGroup | null }>({
+    open: false,
+    data: null,
   });
-  const [dictDialog, setDictDialog] = useState<{ open: boolean; data: EditingDict }>({
-    open: false, data: {},
-  });
-  const [itemDialog, setItemDialog] = useState<{ open: boolean; data: EditingItem }>({
-    open: false, data: {},
+  const [itemDialog, setItemDialog] = useState<{ open: boolean; data: EditingItem | null }>({
+    open: false,
+    data: null,
   });
   const [deleteDialog, setDeleteDialog] = useState<{
-    open: boolean; kind: "group" | "dict" | "item"; id: string; name: string; dictId?: string;
+    open: boolean;
+    kind: "group" | "item";
+    id: string;
+    name: string;
   } | null>(null);
 
   const selectedGroup = groups.find(g => g.id === selectedGroupId);
-  const groupDicts = getDictsByGroup(selectedGroupId);
-  const selectedDict = dicts.find(d => d.id === selectedDictId);
-  const dictItems = selectedDict ? getDictItems(selectedDict.code) : [];
+  const items = selectedGroup ? getDictItems(selectedGroup.code) : [];
 
-  const handleSelectGroup = (gId: string) => {
-    setSelectedGroupId(gId);
-    setSelectedDictId("");
-  };
+  const totalItems = groups.reduce((a, g) => a + g.items.length, 0);
+  const enabledItems = groups.reduce(
+    (a, g) => a + g.items.filter(i => i.enabled).length,
+    0
+  );
 
   const openNewGroup = () =>
-    setGroupDialog({ open: true, data: { isNew: true, name: "", description: "", sort: groups.length + 1 } });
-
-  const openEditGroup = (g: DictGroup) =>
-    setGroupDialog({ open: true, data: { ...g } });
-
-  const saveGroup = () => {
-    const { isNew, ...data } = groupDialog.data;
-    if (!data.name?.trim()) { toast({ title: "请输入项目名称", variant: "destructive" }); return; }
-    if (isNew) {
-      addGroup({ name: data.name!, description: data.description ?? "", sort: data.sort ?? 1 });
-      toast({ title: "字典项目已创建" });
-    } else {
-      updateGroup(data.id!, { name: data.name!, description: data.description, sort: data.sort });
-      toast({ title: "字典项目已更新" });
-    }
-    setGroupDialog({ open: false, data: {} });
-  };
-
-  const openNewDict = () =>
-    setDictDialog({
+    setGroupDialog({
       open: true,
-      data: { isNew: true, groupId: selectedGroupId, name: "", code: "", description: "", usedIn: [], items: [] },
+      data: { isNew: true, code: "", name: "", description: "" },
     });
 
-  const openEditDict = (d: Dict) =>
-    setDictDialog({ open: true, data: { ...d, usedIn: [...d.usedIn] } });
+  const openEditGroup = (g: DictGroupResponse) =>
+    setGroupDialog({
+      open: true,
+      data: { isNew: false, id: g.id, code: g.code, name: g.name, description: g.description ?? "" },
+    });
 
-  const saveDict = () => {
-    const { isNew, ...data } = dictDialog.data;
-    if (!data.name?.trim()) { toast({ title: "请输入字典名称", variant: "destructive" }); return; }
-    if (!data.code?.trim()) { toast({ title: "请输入字典编码", variant: "destructive" }); return; }
-    if (isNew) {
-      addDict({
-        groupId: data.groupId!,
-        name: data.name!,
-        code: data.code!.toUpperCase(),
-        description: data.description ?? "",
-        usedIn: data.usedIn ?? [],
-        items: [],
-      });
-      toast({ title: "字典已创建" });
-    } else {
-      updateDict(data.id!, {
-        name: data.name!,
-        code: data.code!.toUpperCase(),
-        description: data.description,
-        usedIn: data.usedIn,
-      });
-      toast({ title: "字典已更新" });
+  const saveGroup = async () => {
+    const d = groupDialog.data;
+    if (!d) return;
+    if (!d.name.trim() || !d.code.trim()) {
+      toast({ title: "请填写名称和编码", variant: "destructive" });
+      return;
     }
-    setDictDialog({ open: false, data: {} });
+    try {
+      if (d.isNew) {
+        await addGroup({ code: d.code.toUpperCase(), name: d.name, description: d.description });
+        toast({ title: "字典分组已创建" });
+      } else {
+        await updateGroup(d.id!, { name: d.name, description: d.description });
+        toast({ title: "字典分组已更新" });
+      }
+    } catch {
+      toast({ title: "操作失败", variant: "destructive" });
+    }
+    setGroupDialog({ open: false, data: null });
   };
 
-  const openNewItem = () =>
+  const openNewItem = () => {
+    if (!selectedGroup) return;
     setItemDialog({
       open: true,
-      data: { isNew: true, label: "", value: "", sort: dictItems.length + 1, enabled: true, description: "" },
+      data: {
+        isNew: true,
+        groupCode: selectedGroup.code,
+        label: "",
+        value: "",
+        sortOrder: items.length + 1,
+        enabled: true,
+        description: "",
+      },
     });
-
-  const openEditItem = (item: DictItem) =>
-    setItemDialog({ open: true, data: { ...item } });
-
-  const saveItem = () => {
-    const { isNew, ...data } = itemDialog.data;
-    if (!data.label?.trim()) { toast({ title: "请输入显示名称", variant: "destructive" }); return; }
-    if (!data.value?.trim()) { toast({ title: "请输入字典值", variant: "destructive" }); return; }
-    if (isNew) {
-      addItem(selectedDictId, {
-        label: data.label!,
-        value: data.value!,
-        sort: data.sort ?? dictItems.length + 1,
-        enabled: data.enabled ?? true,
-        description: data.description,
-        color: data.color,
-      });
-      toast({ title: "字典项已添加" });
-    } else {
-      updateItem(selectedDictId, data.id!, {
-        label: data.label!,
-        value: data.value!,
-        sort: data.sort!,
-        enabled: data.enabled!,
-        description: data.description,
-        color: data.color,
-      });
-      toast({ title: "字典项已更新" });
-    }
-    setItemDialog({ open: false, data: {} });
   };
 
-  const confirmDelete = () => {
+  const openEditItem = (item: DictItemResponse) =>
+    setItemDialog({
+      open: true,
+      data: {
+        isNew: false,
+        id: item.id,
+        groupCode: item.dictCode,
+        label: item.label,
+        value: item.value,
+        sortOrder: item.sortOrder,
+        enabled: item.enabled,
+        description: item.description ?? "",
+        color: item.color ?? undefined,
+      },
+    });
+
+  const saveItem = async () => {
+    const d = itemDialog.data;
+    if (!d) return;
+    if (!d.label.trim() || !d.value.trim()) {
+      toast({ title: "请填写显示名称和值", variant: "destructive" });
+      return;
+    }
+    try {
+      if (d.isNew) {
+        const grp = groups.find(g => g.code === d.groupCode);
+        await addItem({
+          groupId: grp?.id ?? "",
+          dictCode: d.groupCode,
+          dictName: grp?.name ?? "",
+          label: d.label,
+          value: d.value,
+          sortOrder: d.sortOrder,
+          enabled: d.enabled,
+          description: d.description || undefined,
+          color: d.color || undefined,
+        });
+        toast({ title: "字典项已添加" });
+      } else {
+        await updateItemById(d.id!, {
+          label: d.label,
+          value: d.value,
+          sortOrder: d.sortOrder,
+          enabled: d.enabled,
+          description: d.description || undefined,
+          color: d.color || undefined,
+        });
+        toast({ title: "字典项已更新" });
+      }
+    } catch {
+      toast({ title: "操作失败", variant: "destructive" });
+    }
+    setItemDialog({ open: false, data: null });
+  };
+
+  const confirmDelete = async () => {
     if (!deleteDialog) return;
-    const { kind, id, dictId } = deleteDialog;
-    if (kind === "group") {
-      deleteGroup(id);
-      if (selectedGroupId === id) { setSelectedGroupId(groups[0]?.id ?? ""); setSelectedDictId(""); }
-      toast({ title: "字典项目已删除" });
-    } else if (kind === "dict") {
-      deleteDict(id);
-      if (selectedDictId === id) setSelectedDictId("");
-      toast({ title: "字典已删除" });
-    } else {
-      deleteItem(dictId!, id);
-      toast({ title: "字典项已删除" });
+    try {
+      if (deleteDialog.kind === "group") {
+        await deleteGroup(deleteDialog.id);
+        if (selectedGroupId === deleteDialog.id) {
+          setSelectedGroupId(groups.find(g => g.id !== deleteDialog.id)?.id ?? "");
+        }
+        toast({ title: "字典分组已删除" });
+      } else {
+        await deleteItemById(deleteDialog.id);
+        toast({ title: "字典项已删除" });
+      }
+    } catch {
+      toast({ title: "删除失败", variant: "destructive" });
     }
     setDeleteDialog(null);
   };
-
-  const moveItem = (item: DictItem, dir: -1 | 1) => {
-    const sorted = [...dictItems];
-    const idx = sorted.findIndex(i => i.id === item.id);
-    if (idx + dir < 0 || idx + dir >= sorted.length) return;
-    const swapped = [...sorted];
-    [swapped[idx], swapped[idx + dir]] = [swapped[idx + dir], swapped[idx]];
-    const reindexed = swapped.map((it, i) => ({ ...it, sort: i + 1 }));
-    reorderItems(selectedDictId, reindexed);
-  };
-
-  const totalItems = dicts.reduce((a, d) => a + d.items.length, 0);
-  const enabledItems = dicts.reduce((a, d) => a + d.items.filter(i => i.enabled).length, 0);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">字典管理</h1>
-          <p className="text-sm text-slate-500 mt-0.5">全平台数据字典中枢，统一管理所有枚举、标签与下拉选项</p>
+          <p className="text-sm text-slate-500 mt-0.5">
+            全平台数据字典中枢，统一管理所有枚举、标签与下拉选项
+          </p>
         </div>
       </div>
 
       <div className="grid grid-cols-4 gap-4">
         {[
-          { label: "字典项目", value: groups.length, icon: FolderOpen, color: "text-blue-600 bg-blue-50" },
-          { label: "字典数量", value: dicts.length, icon: Database, color: "text-violet-600 bg-violet-50" },
-          { label: "字典项总数", value: totalItems, icon: Layers, color: "text-green-600 bg-green-50" },
-          { label: "已启用项", value: enabledItems, icon: Circle, color: "text-orange-600 bg-orange-50" },
+          { label: "字典分组", value: groups.length, icon: FolderOpen, color: "text-blue-600 bg-blue-50" },
+          { label: "字典项总数", value: totalItems, icon: Layers, color: "text-violet-600 bg-violet-50" },
+          { label: "已启用项", value: enabledItems, icon: Circle, color: "text-green-600 bg-green-50" },
+          { label: "已停用项", value: totalItems - enabledItems, icon: Database, color: "text-orange-600 bg-orange-50" },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
             <div className={cn("p-2.5 rounded-lg", color)}>
@@ -231,11 +253,11 @@ export default function AdminDictionaryPage() {
       </div>
 
       <div className="grid grid-cols-12 gap-4 items-start">
-        <div className="col-span-3 bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="col-span-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
             <div className="flex items-center gap-2">
               <FolderOpen className="h-4 w-4 text-slate-500" />
-              <span className="text-sm font-semibold text-slate-700">字典项目</span>
+              <span className="text-sm font-semibold text-slate-700">字典分组</span>
             </div>
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={openNewGroup}>
               <Plus className="h-4 w-4" />
@@ -243,433 +265,356 @@ export default function AdminDictionaryPage() {
           </div>
           <div className="divide-y divide-slate-100">
             {groups.length === 0 && (
-              <p className="text-xs text-slate-400 text-center py-8">暂无项目</p>
+              <p className="text-xs text-slate-400 text-center py-8">暂无分组</p>
             )}
             {groups.map(g => {
-              const dictCount = getDictsByGroup(g.id).length;
+              const itemCount = g.items.length;
               const active = selectedGroupId === g.id;
               return (
                 <div
                   key={g.id}
-                  onClick={() => handleSelectGroup(g.id)}
+                  onClick={() => setSelectedGroupId(g.id)}
                   className={cn(
-                    "flex items-center justify-between px-4 py-3 cursor-pointer transition-colors group",
-                    active ? "bg-blue-50 border-l-2 border-blue-500" : "hover:bg-slate-50 border-l-2 border-transparent"
+                    "px-4 py-3 cursor-pointer transition-colors group",
+                    active ? "bg-blue-50 border-l-2 border-l-blue-500" : "hover:bg-slate-50"
                   )}
                 >
-                  <div className="min-w-0">
-                    <p className={cn("text-sm font-medium truncate", active ? "text-blue-700" : "text-slate-700")}>
-                      {g.name}
-                    </p>
-                    <p className="text-xs text-slate-400">{dictCount} 个字典</p>
-                  </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 shrink-0 ml-2">
-                    <Button
-                      size="sm" variant="ghost" className="h-6 w-6 p-0"
-                      onClick={e => { e.stopPropagation(); openEditGroup(g); }}
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      size="sm" variant="ghost" className="h-6 w-6 p-0 text-red-400 hover:text-red-600 hover:bg-red-50"
-                      onClick={e => { e.stopPropagation(); setDeleteDialog({ open: true, kind: "group", id: g.id, name: g.name }); }}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  {active && <ChevronRight className="h-3.5 w-3.5 text-blue-400 shrink-0" />}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="col-span-3 bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
-            <div className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-slate-500" />
-              <span className="text-sm font-semibold text-slate-700">
-                {selectedGroup ? selectedGroup.name : "字典列表"}
-              </span>
-            </div>
-            {selectedGroupId && (
-              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={openNewDict}>
-                <Plus className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-          <div className="divide-y divide-slate-100">
-            {!selectedGroupId && (
-              <p className="text-xs text-slate-400 text-center py-8">请先选择左侧字典项目</p>
-            )}
-            {selectedGroupId && groupDicts.length === 0 && (
-              <div className="text-center py-10">
-                <Database className="h-8 w-8 text-slate-200 mx-auto mb-2" />
-                <p className="text-xs text-slate-400">暂无字典</p>
-                <Button size="sm" variant="outline" className="mt-3 text-xs" onClick={openNewDict}>
-                  <Plus className="h-3 w-3 mr-1" />新建字典
-                </Button>
-              </div>
-            )}
-            {groupDicts.map(d => {
-              const active = selectedDictId === d.id;
-              const enabledCount = d.items.filter(i => i.enabled).length;
-              return (
-                <div
-                  key={d.id}
-                  onClick={() => setSelectedDictId(d.id)}
-                  className={cn(
-                    "flex items-center justify-between px-4 py-3 cursor-pointer transition-colors group",
-                    active ? "bg-blue-50 border-l-2 border-blue-500" : "hover:bg-slate-50 border-l-2 border-transparent"
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className={cn("text-sm font-medium truncate", active ? "text-blue-700" : "text-slate-700")}>
-                        {d.name}
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1 min-w-0">
+                      <p className={cn("text-sm font-medium", active ? "text-blue-700" : "text-slate-700")}>
+                        {g.name}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
+                        <code className="bg-slate-100 px-1.5 py-0.5 rounded text-[10px] font-mono">{g.code}</code>
+                        {itemCount} 项
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-xs font-mono text-slate-400">{d.code}</span>
-                      <span className="text-xs text-slate-300">·</span>
-                      <span className="text-xs text-slate-400">{enabledCount}/{d.items.length} 项</span>
+                    <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={e => { e.stopPropagation(); openEditGroup(g); }}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-red-500"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setDeleteDialog({ open: true, kind: "group", id: g.id, name: g.name });
+                        }}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 shrink-0 ml-2">
-                    <Button
-                      size="sm" variant="ghost" className="h-6 w-6 p-0"
-                      onClick={e => { e.stopPropagation(); openEditDict(d); }}
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      size="sm" variant="ghost" className="h-6 w-6 p-0 text-red-400 hover:text-red-600 hover:bg-red-50"
-                      onClick={e => { e.stopPropagation(); setDeleteDialog({ open: true, kind: "dict", id: d.id, name: d.name }); }}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  {active && <ChevronRight className="h-3.5 w-3.5 text-blue-400 shrink-0" />}
+                  {g.description && (
+                    <p className="text-xs text-slate-400 mt-1 line-clamp-1">{g.description}</p>
+                  )}
                 </div>
               );
             })}
           </div>
         </div>
 
-        <div className="col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-          {!selectedDict ? (
-            <div className="flex flex-col items-center justify-center py-24 text-slate-300">
-              <Tag className="h-12 w-12 mb-3" />
-              <p className="text-sm font-medium text-slate-400">请从左侧选择一个字典</p>
-              <p className="text-xs text-slate-300 mt-1">选择后可在此管理字典项</p>
+        <div className="col-span-8 bg-white rounded-xl border border-slate-200 overflow-hidden">
+          {!selectedGroup ? (
+            <div className="text-center py-20 text-slate-400">
+              <Database className="h-10 w-10 mx-auto mb-3 opacity-30" />
+              <p className="font-medium">请在左侧选择一个字典分组</p>
             </div>
           ) : (
             <>
               <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Tag className="h-4 w-4 text-slate-500" />
-                    <span className="text-sm font-semibold text-slate-700">{selectedDict.name}</span>
-                    <span className="text-xs font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
-                      {selectedDict.code}
-                    </span>
-                  </div>
-                  {selectedDict.description && (
-                    <p className="text-xs text-slate-400 mt-0.5 ml-6">{selectedDict.description}</p>
-                  )}
-                  {selectedDict.usedIn.length > 0 && (
-                    <div className="flex items-center gap-1 mt-1 ml-6 flex-wrap">
-                      <span className="text-xs text-slate-400">引用于：</span>
-                      {selectedDict.usedIn.map(u => (
-                        <Badge key={u} variant="secondary" className="text-xs px-1.5 py-0 h-4">{u}</Badge>
-                      ))}
-                    </div>
-                  )}
+                <div className="flex items-center gap-2">
+                  <Tag className="h-4 w-4 text-slate-500" />
+                  <span className="text-sm font-semibold text-slate-700">{selectedGroup.name}</span>
+                  <code className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-mono ml-1">
+                    {selectedGroup.code}
+                  </code>
+                  <span className="text-xs text-slate-400">· {items.length} 项</span>
                 </div>
-                <Button size="sm" className="gap-1.5 text-xs" onClick={openNewItem}>
-                  <Plus className="h-3.5 w-3.5" />添加字典项
+                <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={openNewItem}>
+                  <Plus className="h-3.5 w-3.5" />
+                  添加字典项
                 </Button>
               </div>
+              <div className="divide-y divide-slate-100">
+                {items.length === 0 ? (
+                  <div className="text-center py-16 text-slate-400">
+                    <Layers className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                    <p className="text-sm">暂无字典项</p>
+                    <p className="text-xs mt-1">点击右上角添加</p>
+                  </div>
+                ) : (
+                  items.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 group transition-colors"
+                    >
+                      <div className="flex flex-col gap-0.5">
+                        <button
+                          className="text-slate-300 hover:text-slate-600 disabled:opacity-20"
+                          disabled={idx === 0}
+                          onClick={async () => {
+                            const prev = items[idx - 1];
+                            await updateItemById(item.id, { sortOrder: prev.sortOrder });
+                            await updateItemById(prev.id, { sortOrder: item.sortOrder });
+                          }}
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          className="text-slate-300 hover:text-slate-600 disabled:opacity-20"
+                          disabled={idx === items.length - 1}
+                          onClick={async () => {
+                            const next = items[idx + 1];
+                            await updateItemById(item.id, { sortOrder: next.sortOrder });
+                            await updateItemById(next.id, { sortOrder: item.sortOrder });
+                          }}
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                      </div>
 
-              {dictItems.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-slate-300">
-                  <Layers className="h-10 w-10 mb-2" />
-                  <p className="text-xs text-slate-400">暂无字典项</p>
-                  <Button size="sm" variant="outline" className="mt-3 text-xs" onClick={openNewItem}>
-                    <Plus className="h-3 w-3 mr-1" />添加第一个字典项
-                  </Button>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50/50">
-                        <th className="text-left px-5 py-2.5 text-xs font-medium text-slate-500 w-8">序</th>
-                        <th className="text-left px-3 py-2.5 text-xs font-medium text-slate-500">显示名称</th>
-                        <th className="text-left px-3 py-2.5 text-xs font-medium text-slate-500">字典值</th>
-                        <th className="text-left px-3 py-2.5 text-xs font-medium text-slate-500">说明</th>
-                        <th className="text-center px-3 py-2.5 text-xs font-medium text-slate-500 w-16">启用</th>
-                        <th className="text-center px-3 py-2.5 text-xs font-medium text-slate-500 w-24">排序</th>
-                        <th className="text-center px-3 py-2.5 text-xs font-medium text-slate-500 w-20">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {dictItems.map((item, idx) => (
-                        <tr key={item.id} className="hover:bg-slate-50/60 transition-colors group">
-                          <td className="px-5 py-2.5 text-xs text-slate-400">{idx + 1}</td>
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center gap-2">
-                              {item.color && (
-                                <span
-                                  className="inline-block h-3 w-3 rounded-full shrink-0"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                              )}
-                              <span className="font-medium text-slate-800">{item.label}</span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span className="font-mono text-xs text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                              {item.value}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-xs text-slate-400 max-w-[120px] truncate">
-                            {item.description || "—"}
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
-                            <Switch
-                              checked={item.enabled}
-                              onCheckedChange={v => updateItem(selectedDictId, item.id, { enabled: v })}
-                              className="scale-75"
-                            />
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center justify-center gap-0.5">
-                              <Button
-                                size="sm" variant="ghost" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700"
-                                disabled={idx === 0}
-                                onClick={() => moveItem(item, -1)}
-                              >
-                                <ArrowUp className="h-3 w-3" />
-                              </Button>
-                              <Button
-                                size="sm" variant="ghost" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700"
-                                disabled={idx === dictItems.length - 1}
-                                onClick={() => moveItem(item, 1)}
-                              >
-                                <ArrowDown className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
-                              <Button
-                                size="sm" variant="ghost" className="h-6 w-6 p-0"
-                                onClick={() => openEditItem(item)}
-                              >
-                                <Pencil className="h-3 w-3" />
-                              </Button>
-                              <Button
-                                size="sm" variant="ghost"
-                                className="h-6 w-6 p-0 text-red-400 hover:text-red-600 hover:bg-red-50"
-                                onClick={() => setDeleteDialog({ open: true, kind: "item", id: item.id, name: item.label, dictId: selectedDictId })}
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      {item.color && (
+                        <div
+                          className="w-4 h-4 rounded-full border border-slate-200 shrink-0"
+                          style={{ backgroundColor: item.color }}
+                        />
+                      )}
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-slate-800">{item.label}</span>
+                          <code className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-mono">
+                            {item.value}
+                          </code>
+                        </div>
+                        {item.description && (
+                          <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{item.description}</p>
+                        )}
+                      </div>
+
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] px-1.5 py-0",
+                          item.enabled
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-slate-50 text-slate-400 border-slate-200"
+                        )}
+                      >
+                        {item.enabled ? "启用" : "停用"}
+                      </Badge>
+
+                      <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => openEditItem(item)}
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-red-500"
+                          onClick={() =>
+                            setDeleteDialog({ open: true, kind: "item", id: item.id, name: item.label })
+                          }
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </>
           )}
         </div>
       </div>
 
-      <Dialog open={groupDialog.open} onOpenChange={o => !o && setGroupDialog({ open: false, data: {} })}>
+      <Dialog open={groupDialog.open} onOpenChange={open => !open && setGroupDialog({ open: false, data: null })}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{groupDialog.data.isNew ? "新建字典项目" : "编辑字典项目"}</DialogTitle>
+            <DialogTitle>{groupDialog.data?.isNew ? "新建字典分组" : "编辑字典分组"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label>项目名称 <span className="text-red-500">*</span></Label>
-              <Input
-                placeholder="例：课程分类字典"
-                value={groupDialog.data.name ?? ""}
-                onChange={e => setGroupDialog(p => ({ ...p, data: { ...p.data, name: e.target.value } }))}
-              />
+          {groupDialog.data && (
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label>分组编码</Label>
+                <Input
+                  placeholder="如 SUBJECT（英文大写）"
+                  value={groupDialog.data.code}
+                  onChange={e =>
+                    setGroupDialog(prev => ({
+                      ...prev,
+                      data: prev.data ? { ...prev.data, code: e.target.value } : null,
+                    }))
+                  }
+                  disabled={!groupDialog.data.isNew}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>分组名称</Label>
+                <Input
+                  placeholder="如「学科」"
+                  value={groupDialog.data.name}
+                  onChange={e =>
+                    setGroupDialog(prev => ({
+                      ...prev,
+                      data: prev.data ? { ...prev.data, name: e.target.value } : null,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>描述（选填）</Label>
+                <Textarea
+                  placeholder="分组用途说明…"
+                  value={groupDialog.data.description}
+                  onChange={e =>
+                    setGroupDialog(prev => ({
+                      ...prev,
+                      data: prev.data ? { ...prev.data, description: e.target.value } : null,
+                    }))
+                  }
+                  rows={2}
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>说明</Label>
-              <Textarea
-                rows={2}
-                placeholder="可选，描述该项目的用途"
-                value={groupDialog.data.description ?? ""}
-                onChange={e => setGroupDialog(p => ({ ...p, data: { ...p.data, description: e.target.value } }))}
-              />
-            </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setGroupDialog({ open: false, data: {} })}>取消</Button>
-            <Button onClick={saveGroup}>保存</Button>
+            <Button variant="outline" onClick={() => setGroupDialog({ open: false, data: null })}>
+              取消
+            </Button>
+            <Button onClick={saveGroup}>{groupDialog.data?.isNew ? "创建" : "保存"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dictDialog.open} onOpenChange={o => !o && setDictDialog({ open: false, data: {} })}>
+      <Dialog open={itemDialog.open} onOpenChange={open => !open && setItemDialog({ open: false, data: null })}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{dictDialog.data.isNew ? "新建字典" : "编辑字典"}</DialogTitle>
+            <DialogTitle>{itemDialog.data?.isNew ? "添加字典项" : "编辑字典项"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>字典名称 <span className="text-red-500">*</span></Label>
-                <Input
-                  placeholder="例：学科分类"
-                  value={dictDialog.data.name ?? ""}
-                  onChange={e => setDictDialog(p => ({ ...p, data: { ...p.data, name: e.target.value } }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>字典编码 <span className="text-red-500">*</span></Label>
-                <Input
-                  placeholder="例：SUBJECT"
-                  className="font-mono uppercase"
-                  value={dictDialog.data.code ?? ""}
-                  onChange={e => setDictDialog(p => ({ ...p, data: { ...p.data, code: e.target.value.toUpperCase() } }))}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label>说明</Label>
-              <Input
-                placeholder="可选"
-                value={dictDialog.data.description ?? ""}
-                onChange={e => setDictDialog(p => ({ ...p, data: { ...p.data, description: e.target.value } }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>引用模块</Label>
-              <Input
-                placeholder="用逗号分隔，例：课程管理, 前台筛选"
-                value={(dictDialog.data.usedIn ?? []).join(", ")}
-                onChange={e =>
-                  setDictDialog(p => ({
-                    ...p,
-                    data: {
-                      ...p.data,
-                      usedIn: e.target.value.split(",").map(s => s.trim()).filter(Boolean),
-                    },
-                  }))
-                }
-              />
-              <p className="text-xs text-slate-400">声明该字典被哪些业务模块引用（仅用于展示）</p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDictDialog({ open: false, data: {} })}>取消</Button>
-            <Button onClick={saveDict}>保存</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={itemDialog.open} onOpenChange={o => !o && setItemDialog({ open: false, data: {} })}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{itemDialog.data.isNew ? "添加字典项" : "编辑字典项"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>显示名称 <span className="text-red-500">*</span></Label>
-                <Input
-                  placeholder="例：数学"
-                  value={itemDialog.data.label ?? ""}
-                  onChange={e => setItemDialog(p => ({ ...p, data: { ...p.data, label: e.target.value } }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>字典值 <span className="text-red-500">*</span></Label>
-                <Input
-                  placeholder="例：math"
-                  value={itemDialog.data.value ?? ""}
-                  onChange={e => setItemDialog(p => ({ ...p, data: { ...p.data, value: e.target.value } }))}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>标签颜色（可选）</Label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    className="h-9 w-12 rounded border border-input cursor-pointer"
-                    value={itemDialog.data.color ?? "#3b82f6"}
-                    onChange={e => setItemDialog(p => ({ ...p, data: { ...p.data, color: e.target.value } }))}
-                  />
+          {itemDialog.data && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label>显示名称</Label>
                   <Input
-                    placeholder="#3b82f6"
-                    className="font-mono text-xs"
-                    value={itemDialog.data.color ?? ""}
-                    onChange={e => setItemDialog(p => ({ ...p, data: { ...p.data, color: e.target.value } }))}
+                    placeholder="如「数学」"
+                    value={itemDialog.data.label}
+                    onChange={e =>
+                      setItemDialog(prev => ({
+                        ...prev,
+                        data: prev.data ? { ...prev.data, label: e.target.value } : null,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>字典值</Label>
+                  <Input
+                    placeholder="如「数学」或 math"
+                    value={itemDialog.data.value}
+                    onChange={e =>
+                      setItemDialog(prev => ({
+                        ...prev,
+                        data: prev.data ? { ...prev.data, value: e.target.value } : null,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label>排序</Label>
+                  <Input
+                    type="number"
+                    value={itemDialog.data.sortOrder}
+                    onChange={e =>
+                      setItemDialog(prev => ({
+                        ...prev,
+                        data: prev.data ? { ...prev.data, sortOrder: parseInt(e.target.value) || 0 } : null,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>颜色（选填）</Label>
+                  <Input
+                    type="color"
+                    value={itemDialog.data.color ?? "#6366f1"}
+                    onChange={e =>
+                      setItemDialog(prev => ({
+                        ...prev,
+                        data: prev.data ? { ...prev.data, color: e.target.value } : null,
+                      }))
+                    }
+                    className="h-9 p-1"
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>排序号</Label>
+                <Label>描述（选填）</Label>
                 <Input
-                  type="number"
-                  min={1}
-                  value={itemDialog.data.sort ?? 1}
-                  onChange={e => setItemDialog(p => ({ ...p, data: { ...p.data, sort: Number(e.target.value) } }))}
+                  placeholder="补充说明…"
+                  value={itemDialog.data.description}
+                  onChange={e =>
+                    setItemDialog(prev => ({
+                      ...prev,
+                      data: prev.data ? { ...prev.data, description: e.target.value } : null,
+                    }))
+                  }
                 />
               </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={itemDialog.data.enabled}
+                  onCheckedChange={v =>
+                    setItemDialog(prev => ({
+                      ...prev,
+                      data: prev.data ? { ...prev.data, enabled: v } : null,
+                    }))
+                  }
+                />
+                <Label>启用</Label>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>说明</Label>
-              <Input
-                placeholder="可选"
-                value={itemDialog.data.description ?? ""}
-                onChange={e => setItemDialog(p => ({ ...p, data: { ...p.data, description: e.target.value } }))}
-              />
-            </div>
-            <div className="flex items-center gap-3">
-              <Switch
-                checked={itemDialog.data.enabled ?? true}
-                onCheckedChange={v => setItemDialog(p => ({ ...p, data: { ...p.data, enabled: v } }))}
-              />
-              <Label className="cursor-pointer">启用此字典项</Label>
-            </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setItemDialog({ open: false, data: {} })}>取消</Button>
-            <Button onClick={saveItem}>保存</Button>
+            <Button variant="outline" onClick={() => setItemDialog({ open: false, data: null })}>
+              取消
+            </Button>
+            <Button onClick={saveItem}>{itemDialog.data?.isNew ? "添加" : "保存"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteDialog?.open} onOpenChange={o => !o && setDeleteDialog(null)}>
+      <AlertDialog open={!!deleteDialog} onOpenChange={open => !open && setDeleteDialog(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogTitle>
+              确认删除{deleteDialog?.kind === "group" ? "字典分组" : "字典项"}？
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteDialog?.kind === "group"
-                ? `删除字典项目「${deleteDialog.name}」将同时删除其下所有字典和字典项，此操作不可撤销。`
-                : deleteDialog?.kind === "dict"
-                ? `删除字典「${deleteDialog?.name}」将同时删除其下所有字典项，业务模块将无法读取此字典数据。`
-                : `确认删除字典项「${deleteDialog?.name}」？`}
+              即将删除「{deleteDialog?.name}」
+              {deleteDialog?.kind === "group" && "及其下所有字典项"}，此操作不可撤销。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700"
               onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               确认删除
             </AlertDialogAction>

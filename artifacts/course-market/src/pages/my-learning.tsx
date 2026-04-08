@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { mockCourses } from "@/data/mockData";
+import { useListCourses } from "@workspace/api-client-react";
 import { useLearning } from "@/contexts/LearningContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,21 +7,23 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   BookOpen, CheckCircle, Clock, Heart, Award, GraduationCap, Play,
-  Star, Trash2, ArrowRight,
+  Star, ArrowRight,
 } from "lucide-react";
 
 export default function MyLearningPage() {
   const { records, toggleFavorite } = useLearning();
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const allCourses = courseData?.data ?? [];
 
   const inProgressRecords = records.filter(r => !r.isCompleted && r.progress > 0);
   const completedRecords = records.filter(r => r.isCompleted);
   const favoritedRecords = records.filter(r => r.isFavorited);
 
-  const getCourse = (courseId: string) => mockCourses.find(c => c.id === courseId);
+  const getCourse = (courseId: string) => allCourses.find(c => c.id === courseId);
 
   const certificateCourses = completedRecords
     .map(r => ({ record: r, course: getCourse(r.courseId) }))
-    .filter(x => x.course?.certificate.enabled);
+    .filter(x => !!x.course);
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -67,7 +69,6 @@ export default function MyLearningPage() {
           </TabsTrigger>
         </TabsList>
 
-        {/* ── 学习中 ── */}
         <TabsContent value="in-progress">
           {inProgressRecords.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
@@ -99,7 +100,7 @@ export default function MyLearningPage() {
                               <span className="text-primary font-medium">{r.progress}%</span>
                             </div>
                             <Progress value={r.progress} className="h-1.5" />
-                            <p className="text-xs text-muted-foreground">{r.completedLectureIds.length} / {course.sections.reduce((a, s) => a + s.lectures.length, 0)} 讲次</p>
+                            <p className="text-xs text-muted-foreground">{r.completedLectureIds.length} / {course.lessonCount} 讲次</p>
                           </div>
                         </div>
                       </div>
@@ -111,7 +112,6 @@ export default function MyLearningPage() {
           )}
         </TabsContent>
 
-        {/* ── 已完成 ── */}
         <TabsContent value="completed">
           {completedRecords.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
@@ -141,15 +141,6 @@ export default function MyLearningPage() {
                         </div>
                       </div>
                     </Link>
-                    {course.certificate.enabled && (
-                      <div className="mt-2">
-                        <Link to={`/certificate/${course.id}`}>
-                          <Button size="sm" variant="outline" className="w-full gap-1.5 text-xs border-amber-200 text-amber-700 hover:bg-amber-50">
-                            <Award className="h-3.5 w-3.5" />查看证书
-                          </Button>
-                        </Link>
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -157,7 +148,6 @@ export default function MyLearningPage() {
           )}
         </TabsContent>
 
-        {/* ── 我的证书 ── */}
         <TabsContent value="certificates">
           {certificateCourses.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
@@ -177,7 +167,7 @@ export default function MyLearningPage() {
                           <Award className="h-7 w-7 text-amber-600" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-amber-900 text-sm">{course.certificate.title || course.title}</p>
+                          <p className="font-semibold text-amber-900 text-sm">{course.title}</p>
                           <p className="text-xs text-amber-700 mt-1">{course.instructor}</p>
                           <div className="flex items-center gap-1.5 mt-2">
                             <GraduationCap className="h-3.5 w-3.5 text-amber-500" />
@@ -193,7 +183,6 @@ export default function MyLearningPage() {
           )}
         </TabsContent>
 
-        {/* ── 收藏管理 ── */}
         <TabsContent value="favorited">
           {favoritedRecords.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 gap-4 text-muted-foreground">
@@ -223,7 +212,6 @@ export default function MyLearningPage() {
                 {favoritedRecords.map(r => {
                   const course = getCourse(r.courseId);
                   if (!course) return null;
-                  const totalLectures = course.sections.reduce((a, s) => a + s.lectures.length, 0);
                   const isEnrolled = r.progress > 0 || r.isCompleted;
 
                   return (
@@ -231,7 +219,6 @@ export default function MyLearningPage() {
                       key={r.courseId}
                       className="bg-card border border-border/50 rounded-xl overflow-hidden flex gap-0 hover:shadow-sm transition-shadow group"
                     >
-                      {/* Gradient thumbnail */}
                       <Link
                         to={`/courses/${course.id}`}
                         className={`shrink-0 w-28 sm:w-36 ${course.coverGradient} relative flex items-center justify-center`}
@@ -242,7 +229,6 @@ export default function MyLearningPage() {
                         </div>
                       </Link>
 
-                      {/* Course info */}
                       <div className="flex-1 min-w-0 p-4 flex flex-col justify-between gap-2">
                         <div>
                           <Link to={`/courses/${course.id}`} className="block">
@@ -250,19 +236,10 @@ export default function MyLearningPage() {
                               {course.title}
                             </h3>
                           </Link>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {course.instructor}
-                            {course.instructorTitle && (
-                              <span className="opacity-70"> · {course.instructorTitle}</span>
-                            )}
-                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">{course.instructor}</p>
                           <div className="flex items-center gap-2 mt-2 flex-wrap">
-                            <Badge variant="secondary" className="text-xs px-2 py-0 h-5">
-                              {course.subject}
-                            </Badge>
-                            <Badge variant="secondary" className="text-xs px-2 py-0 h-5">
-                              {course.gradeLevel}
-                            </Badge>
+                            <Badge variant="secondary" className="text-xs px-2 py-0 h-5">{course.subject}</Badge>
+                            <Badge variant="secondary" className="text-xs px-2 py-0 h-5">{course.gradeLevel}</Badge>
                             <div className="flex items-center gap-1 text-xs text-muted-foreground">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                               <span className="font-medium text-foreground">{course.rating}</span>
@@ -274,12 +251,11 @@ export default function MyLearningPage() {
                             </div>
                             <div className="flex items-center gap-1 text-xs text-muted-foreground">
                               <BookOpen className="h-3 w-3" />
-                              <span>{totalLectures}节</span>
+                              <span>{course.lessonCount}节</span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Progress bar if enrolled */}
                         {isEnrolled && (
                           <div className="space-y-1">
                             <div className="flex justify-between text-xs">
@@ -291,7 +267,6 @@ export default function MyLearningPage() {
                         )}
                       </div>
 
-                      {/* Right-side action buttons */}
                       <div className="flex flex-col items-end justify-between p-3 gap-2 shrink-0">
                         <button
                           onClick={() => toggleFavorite(course.id)}
@@ -301,21 +276,12 @@ export default function MyLearningPage() {
                           <Heart className="h-4 w-4 fill-rose-500 text-rose-500 group-hover/heart:scale-110 transition-transform" />
                         </button>
 
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="outline"
-                          className="text-xs gap-1 whitespace-nowrap"
-                        >
+                        <Button asChild size="sm" variant="outline" className="text-xs gap-1 whitespace-nowrap">
                           <Link to={`/courses/${course.id}`}>
                             {isEnrolled ? (
-                              <>
-                                <Play className="h-3 w-3" />继续学习
-                              </>
+                              <><Play className="h-3 w-3" />继续学习</>
                             ) : (
-                              <>
-                                <ArrowRight className="h-3 w-3" />去学习
-                              </>
+                              <><ArrowRight className="h-3 w-3" />去学习</>
                             )}
                           </Link>
                         </Button>
@@ -325,7 +291,6 @@ export default function MyLearningPage() {
                 })}
               </div>
 
-              {/* Batch clear hint */}
               <div className="pt-2 border-t border-border/50 flex items-center justify-between">
                 <p className="text-xs text-muted-foreground">点击红心图标可取消收藏单门课程</p>
                 <Button asChild variant="ghost" size="sm" className="text-xs gap-1.5 text-primary">

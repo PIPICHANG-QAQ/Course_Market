@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { mockCourses, mockSeries } from "@/data/mockData";
+import { useListCourses, useListSeries } from "@workspace/api-client-react";
 import { useHomepage, HeroConfig, SectionConfig, SectionId, SECTION_CATALOG } from "@/contexts/HomepageContext";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -60,21 +60,26 @@ export default function AdminHomepagePage() {
   const [courseSearch, setCourseSearch] = useState("");
   const [courseSubjectFilter, setCourseSubjectFilter] = useState("全部");
 
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const { data: seriesData } = useListSeries();
+  const allApiCourses = courseData?.data ?? [];
+  const allApiSeries = seriesData ?? [];
+
   const activeSectionIds = new Set(sections.map(s => s.id));
   const availableCatalogItems = SECTION_CATALOG.filter(item => !activeSectionIds.has(item.id));
 
-  const availableSubjects = ["全部", ...Array.from(new Set(mockCourses.filter(c => c.status === "published").map(c => c.subject)))];
-  const seriesSubjects = ["全部", ...Array.from(new Set(mockSeries.map(s => s.subject)))];
-  const unselectedSeries = mockSeries.filter(s =>
+  const availableSubjects = ["全部", ...Array.from(new Set(allApiCourses.filter(c => c.status === "published").map(c => c.subject)))];
+  const seriesSubjects = ["全部", ...Array.from(new Set(allApiSeries.map(s => s.subject)))];
+  const unselectedSeries = allApiSeries.filter(s =>
     !selectedSeriesIds.includes(s.id) &&
     (seriesSubjectFilter === "全部" || s.subject === seriesSubjectFilter) &&
     (seriesSearch === "" || s.title.includes(seriesSearch))
   );
   const selectedSeriesList = selectedSeriesIds
-    .map(id => mockSeries.find(s => s.id === id))
-    .filter(Boolean) as typeof mockSeries;
+    .map(id => allApiSeries.find(s => s.id === id))
+    .filter((s): s is NonNullable<typeof s> => !!s);
 
-  const unselectedCourses = mockCourses.filter(c =>
+  const unselectedCourses = allApiCourses.filter(c =>
     c.status === "published" &&
     !selectedCourseIds.includes(c.id) &&
     (courseSubjectFilter === "全部" || c.subject === courseSubjectFilter) &&
@@ -82,8 +87,8 @@ export default function AdminHomepagePage() {
   );
 
   const selectedCourses = selectedCourseIds
-    .map(id => mockCourses.find(c => c.id === id))
-    .filter(Boolean) as typeof mockCourses;
+    .map(id => allApiCourses.find(c => c.id === id))
+    .filter((c): c is NonNullable<typeof c> => !!c);
 
   const moveSectionUp = (idx: number) => {
     if (idx === 0) return;
@@ -722,7 +727,7 @@ export default function AdminHomepagePage() {
                 <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                   {unselectedSeries.length === 0 ? (
                     <div className="text-center py-8 text-slate-400 text-sm">
-                      {mockSeries.length === selectedSeriesIds.length ? "所有专题均已添加" : "无匹配结果"}
+                      {allApiSeries.length === selectedSeriesIds.length ? "所有专题均已添加" : "无匹配结果"}
                     </div>
                   ) : unselectedSeries.map(s => (
                     <div key={s.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 transition-colors">

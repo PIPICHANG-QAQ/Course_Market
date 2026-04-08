@@ -1,4 +1,3 @@
-import { useLearning } from "@/contexts/LearningContext";
 import { useCreatorCourses } from "@/contexts/CreatorCoursesContext";
 import { BookOpen, Eye, Users, Star, TrendingUp } from "lucide-react";
 import {
@@ -17,16 +16,14 @@ const enrollTrend = [
 
 export default function CreatorDashboardPage() {
   const { courses } = useCreatorCourses();
-  const { ratings } = useLearning();
 
   const totalCourses = courses.length;
   const published = courses.filter(c => c.status === "published").length;
   const totalEnroll = courses.reduce((a, c) => a + c.enrollCount, 0);
 
-  const allRatings = ratings;
-  const avgRating = allRatings.length > 0
-    ? (allRatings.reduce((sum, r) => sum + r.stars, 0) / allRatings.length).toFixed(1)
-    : (courses.reduce((a, c) => a + c.rating, 0) / courses.length).toFixed(1);
+  const avgRating = courses.length > 0
+    ? (courses.reduce((a, c) => a + c.rating, 0) / courses.length).toFixed(1)
+    : "0.0";
 
   const stats = [
     { label: "总课程数", value: totalCourses, icon: BookOpen, color: "text-violet-600", bg: "bg-violet-100" },

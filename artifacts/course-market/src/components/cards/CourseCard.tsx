@@ -3,12 +3,14 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Star, Clock, BookOpen, Heart } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Course } from "@/data/mockData";
+import type { CourseListItem } from "@workspace/api-client-react";
 import { useLearning } from "@/contexts/LearningContext";
 import { cn } from "@/lib/utils";
 
+type CourseForCard = CourseListItem & { instructorTitle?: string };
+
 interface CourseCardProps {
-  course: Course;
+  course: CourseForCard;
   progress?: number;
   compact?: boolean;
 }
@@ -27,14 +29,12 @@ export function CourseCard({ course, progress, compact = false }: CourseCardProp
     <Link to={`/courses/${course.id}`} className="block h-full group">
       <Card className="h-full overflow-hidden transition-all hover:shadow-md hover:-translate-y-1 flex flex-col cursor-pointer border-border/50">
 
-        {/* Cover image area */}
         <div className={cn(
           "w-full relative flex flex-col justify-between",
           compact ? "h-32" : "h-40",
           course.coverGradient,
           "p-3"
         )}>
-          {/* Top-left: 编辑推荐 badge */}
           {course.isFeatured && (
             <div>
               <Badge className="bg-white/20 hover:bg-white/30 text-white border-none backdrop-blur-sm shadow-none text-xs">
@@ -43,10 +43,8 @@ export function CourseCard({ course, progress, compact = false }: CourseCardProp
             </div>
           )}
 
-          {/* Spacer when no badge */}
           {!course.isFeatured && <div />}
 
-          {/* Bottom row: tags on the left, heart on the right */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1.5 flex-wrap">
               <Badge
@@ -85,7 +83,6 @@ export function CourseCard({ course, progress, compact = false }: CourseCardProp
           </div>
         </div>
 
-        {/* Course info */}
         <CardHeader className={cn("p-4 pb-2", compact ? "space-y-1" : "space-y-2")}>
           <h3 className={cn(
             "font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors",
@@ -95,7 +92,9 @@ export function CourseCard({ course, progress, compact = false }: CourseCardProp
           </h3>
           <p className="text-sm text-muted-foreground flex items-center gap-1.5">
             <span className="font-medium text-foreground">{course.instructor}</span>
-            <span className="text-xs opacity-80 truncate">{course.instructorTitle}</span>
+            {course.instructorTitle && (
+              <span className="text-xs opacity-80 truncate">{course.instructorTitle}</span>
+            )}
           </p>
         </CardHeader>
 

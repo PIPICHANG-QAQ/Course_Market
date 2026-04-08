@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { mockSeries, mockCourses, Series } from "@/data/mockData";
+import { useListSeries, useListCourses, type SeriesResponse, type CourseListItem } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,10 +52,21 @@ const defaultForm: SeriesForm = {
 };
 
 export default function AdminSeriesPage() {
-  const [series, setSeries] = useState<Series[]>(mockSeries);
+  const { data: seriesData } = useListSeries();
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const apiSeries = seriesData ?? [];
+  const allApiCourses = courseData?.data ?? [];
+
+  const [series, setSeries] = useState<SeriesResponse[]>([]);
+  const [seriesInit, setSeriesInit] = useState(false);
+  if (apiSeries.length > 0 && !seriesInit) {
+    setSeries(apiSeries);
+    setSeriesInit(true);
+  }
+
   const [search, setSearch] = useState("");
-  const [editTarget, setEditTarget] = useState<Series | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Series | null>(null);
+  const [editTarget, setEditTarget] = useState<SeriesResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SeriesResponse | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<SeriesForm>(defaultForm);
   const { toast } = useToast();
@@ -72,7 +83,7 @@ export default function AdminSeriesPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (s: Series) => {
+  const openEdit = (s: SeriesResponse) => {
     setEditTarget(s);
     setForm({
       title: s.title,
@@ -109,7 +120,7 @@ export default function AdminSeriesPage() {
       ));
       toast({ title: "专题已更新" });
     } else {
-      const newSeries: Series = {
+      const newSeries: SeriesResponse = {
         id: `s-${Date.now()}`,
         title: form.title,
         description: form.description,
@@ -295,7 +306,7 @@ export default function AdminSeriesPage() {
             <div className="sm:col-span-2 space-y-2">
               <Label>包含课程（已选 {form.courseIds.length} 门）</Label>
               <div className="grid grid-cols-1 gap-1 max-h-[200px] overflow-y-auto border border-input rounded-md p-2">
-                {mockCourses.map(c => (
+                {allApiCourses.map(c => (
                   <label
                     key={c.id}
                     className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-50 cursor-pointer"

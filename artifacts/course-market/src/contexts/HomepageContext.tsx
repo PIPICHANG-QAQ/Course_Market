@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { mockCourses, mockSeries } from "@/data/mockData";
 
 export type HeroConfig = {
   title: string;
@@ -95,8 +94,8 @@ function buildDefault(): HomepageConfig {
       secondaryBtnLink: "/series",
     },
     sections: DEFAULT_SECTIONS,
-    recommendedCourseIds: mockCourses.filter(c => c.isRecommended).slice(0, 4).map(c => c.id),
-    hotSeriesIds: mockSeries.slice(0, 3).map(s => s.id),
+    recommendedCourseIds: [],
+    hotSeriesIds: [],
   };
 }
 

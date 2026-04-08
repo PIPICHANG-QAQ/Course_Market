@@ -1,4 +1,5 @@
-import { mockCourses } from "@/data/mockData";
+import { useMemo } from "react";
+import { useListCourses } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   ChartContainer,
@@ -29,138 +30,125 @@ const PIE_COLORS = [
   "hsl(316, 70%, 55%)",
 ];
 
-const subjectBarData = Object.entries(
-  mockCourses.reduce((acc, c) => {
-    acc[c.subject] = (acc[c.subject] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>)
-)
-  .map(([subject, count]) => ({ subject, 课程数: count }))
-  .sort((a, b) => b.课程数 - a.课程数);
-
-const subjectBarConfig: ChartConfig = {
-  课程数: { label: "课程数", color: "hsl(217, 91%, 60%)" },
-};
-
-const courseTypePieData = Object.entries(
-  mockCourses.reduce((acc, c) => {
-    acc[c.courseType] = (acc[c.courseType] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>)
-).map(([name, value]) => ({ name, value }));
-
-const courseTypePieConfig: ChartConfig = Object.fromEntries(
-  courseTypePieData.map((d, i) => [
-    d.name,
-    { label: d.name, color: PIE_COLORS[i % PIE_COLORS.length] },
-  ])
-);
-
-const courseLearningData = [...mockCourses]
-  .sort((a, b) => b.ratingCount - a.ratingCount)
-  .map(c => ({
-    name: c.title.length > 10 ? c.title.slice(0, 10) + "…" : c.title,
-    学习人次: c.ratingCount,
-  }));
-
-const courseLearningConfig: ChartConfig = {
-  学习人次: { label: "学习人次", color: "hsl(142, 71%, 45%)" },
-};
-
-const totalRatingCount = mockCourses.reduce((a, c) => a + c.ratingCount, 0);
-const avgRating = (mockCourses.reduce((a, c) => a + c.rating, 0) / mockCourses.length).toFixed(2);
-const featuredCount = mockCourses.filter(c => c.isFeatured).length;
-const totalLessons = mockCourses.reduce((a, c) => a + c.lessonCount, 0);
-
-const summaryCards = [
-  { label: "课程总数", value: mockCourses.length.toString(), unit: "门", change: `${featuredCount} 门精选课` },
-  {
-    label: "总学习人次",
-    value: totalRatingCount.toLocaleString(),
-    unit: "次",
-    change: "来自全部课程",
-  },
-  {
-    label: "平均评分",
-    value: avgRating,
-    unit: "分",
-    change: "满分5.0",
-  },
-  {
-    label: "总节数",
-    value: totalLessons.toString(),
-    unit: "节",
-    change: "全部课程课时",
-  },
-];
-
 export default function AdminReportsPage() {
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const allCourses = courseData?.data ?? [];
+
+  const subjectBarData = useMemo(() =>
+    Object.entries(
+      allCourses.reduce((acc, c) => {
+        acc[c.subject] = (acc[c.subject] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>)
+    )
+      .map(([subject, count]) => ({ subject, 课程数: count }))
+      .sort((a, b) => b.课程数 - a.课程数),
+    [allCourses]
+  );
+
+  const subjectBarConfig: ChartConfig = {
+    课程数: { label: "课程数", color: "hsl(217, 91%, 60%)" },
+  };
+
+  const courseTypePieData = useMemo(() =>
+    Object.entries(
+      allCourses.reduce((acc, c) => {
+        acc[c.courseType] = (acc[c.courseType] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>)
+    ).map(([name, value]) => ({ name, value })),
+    [allCourses]
+  );
+
+  const courseTypePieConfig: ChartConfig = useMemo(() =>
+    Object.fromEntries(
+      courseTypePieData.map((d, i) => [
+        d.name,
+        { label: d.name, color: PIE_COLORS[i % PIE_COLORS.length] },
+      ])
+    ),
+    [courseTypePieData]
+  );
+
+  const courseLearningData = useMemo(() =>
+    [...allCourses]
+      .sort((a, b) => b.ratingCount - a.ratingCount)
+      .slice(0, 8)
+      .map(c => ({
+        name: c.title.length > 8 ? c.title.slice(0, 8) + "…" : c.title,
+        学习人次: c.ratingCount,
+        报名人数: c.enrollCount,
+      })),
+    [allCourses]
+  );
+
+  const courseLearningConfig: ChartConfig = {
+    学习人次: { label: "学习人次", color: "hsl(217, 91%, 60%)" },
+    报名人数: { label: "报名人数", color: "hsl(142, 71%, 45%)" },
+  };
+
+  const ratingDistData = useMemo(() => {
+    const buckets = [
+      { range: "4.5-5.0", count: 0 },
+      { range: "4.0-4.4", count: 0 },
+      { range: "3.5-3.9", count: 0 },
+      { range: "3.0-3.4", count: 0 },
+      { range: "<3.0", count: 0 },
+    ];
+    allCourses.forEach(c => {
+      if (c.rating >= 4.5) buckets[0].count++;
+      else if (c.rating >= 4.0) buckets[1].count++;
+      else if (c.rating >= 3.5) buckets[2].count++;
+      else if (c.rating >= 3.0) buckets[3].count++;
+      else buckets[4].count++;
+    });
+    return buckets;
+  }, [allCourses]);
+
+  const ratingDistConfig: ChartConfig = {
+    count: { label: "课程数", color: "hsl(38, 92%, 50%)" },
+  };
+
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">数据报表</h1>
-        <p className="text-slate-500 mt-1">平台课程与用户数据可视化分析</p>
+        <p className="text-slate-500 mt-1">平台课程与用户学习数据分析</p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {summaryCards.map((card, i) => (
-          <Card key={i} className="border-slate-200 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-slate-500 font-medium">{card.label}</p>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl font-bold text-slate-900">{card.value}</span>
-                {card.unit && <span className="text-sm text-slate-400">{card.unit}</span>}
-              </div>
-              <p className="text-xs text-slate-400 mt-1">{card.change}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="border-slate-200 shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-base font-semibold text-slate-800">学科课程数量分布</CardTitle>
-          <CardDescription>各学科拥有的课程门数（柱状图）</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={subjectBarConfig} className="h-[280px]">
-            <BarChart data={subjectBarData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="subject" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
-              <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12 }} allowDecimals={false} />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey="课程数" fill="var(--color-课程数)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ChartContainer>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="border-slate-200 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-slate-800">课程类型占比</CardTitle>
-            <CardDescription>精品课、系列课、工作坊、专题讲座课程类型分布（饼图）</CardDescription>
+            <CardTitle className="text-base">各学科课程分布</CardTitle>
+            <CardDescription>按学科统计课程数量</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={courseTypePieConfig} className="h-[280px]">
+            <ChartContainer config={subjectBarConfig} className="h-[300px] w-full">
+              <BarChart data={subjectBarData} layout="vertical" margin={{ left: 60, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis type="number" />
+                <YAxis dataKey="subject" type="category" width={60} tick={{ fontSize: 12 }} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Bar dataKey="课程数" fill="var(--color-课程数)" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base">课程类型占比</CardTitle>
+            <CardDescription>按类型分析课程构成</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={courseTypePieConfig} className="h-[300px] w-full">
               <PieChart>
-                <Pie
-                  data={courseTypePieData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={100}
-                  innerRadius={50}
-                  paddingAngle={3}
-                  label={({ name, value }) => `${name}(${value})`}
-                  labelLine={false}
-                >
+                <Pie data={courseTypePieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
                   {courseTypePieData.map((_, i) => (
                     <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                   ))}
                 </Pie>
-                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                <ChartTooltip content={<ChartTooltipContent />} />
                 <ChartLegend content={<ChartLegendContent />} />
               </PieChart>
             </ChartContainer>
@@ -169,28 +157,37 @@ export default function AdminReportsPage() {
 
         <Card className="border-slate-200 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-slate-800">各课程学习人次</CardTitle>
-            <CardDescription>按评价人数估算的各课程学习人次（条形图，数据来源：mockData）</CardDescription>
+            <CardTitle className="text-base">课程学习热度 TOP 8</CardTitle>
+            <CardDescription>学习人次 & 报名数对比</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={courseLearningConfig} className="h-[280px]">
-              <BarChart
-                data={courseLearningData}
-                layout="vertical"
-                margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 10 }}
-                  width={72}
-                />
+            <ChartContainer config={courseLearningConfig} className="h-[300px] w-full">
+              <BarChart data={courseLearningData} margin={{ left: 10, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar dataKey="学习人次" fill="var(--color-学习人次)" radius={[0, 4, 4, 0]} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="学习人次" fill="var(--color-学习人次)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="报名人数" fill="var(--color-报名人数)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base">课程评分分布</CardTitle>
+            <CardDescription>评分区间课程统计</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={ratingDistConfig} className="h-[300px] w-full">
+              <BarChart data={ratingDistData} margin={{ left: 10, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="range" tick={{ fontSize: 12 }} />
+                <YAxis />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ChartContainer>
           </CardContent>

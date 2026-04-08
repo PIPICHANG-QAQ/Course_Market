@@ -2,10 +2,10 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Layers, Clock, BookCopy } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Series } from "@/data/mockData";
+import type { SeriesResponse } from "@workspace/api-client-react";
 
 interface SeriesCardProps {
-  series: Series;
+  series: SeriesResponse;
 }
 
 export function SeriesCard({ series }: SeriesCardProps) {

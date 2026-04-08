@@ -1,18 +1,20 @@
 import { useParams, Link } from "react-router-dom";
-import { mockSeries, mockCourses, mockLearningRecords } from "@/data/mockData";
+import { useGetSeries } from "@workspace/api-client-react";
+import { useLearning } from "@/contexts/LearningContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Play, CheckCircle2, Clock, BookOpen, Layers } from "lucide-react";
 
 export default function SeriesDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const series = mockSeries.find(s => s.id === id);
+  const { data: series, isLoading } = useGetSeries(id!);
+  const { records } = useLearning();
 
+  if (isLoading) return <div className="p-20 text-center text-xl text-muted-foreground">加载中...</div>;
   if (!series) return <div className="p-20 text-center text-xl">专题未找到</div>;
 
-  const seriesCourses = series.courseIds.map(cid => mockCourses.find(c => c.id === cid)!).filter(Boolean);
+  const seriesCourses = series.courses ?? [];
 
   return (
     <div className="flex flex-col min-h-screen bg-muted/20">
@@ -56,7 +58,7 @@ export default function SeriesDetailPage() {
 
         <div className="space-y-6 relative before:absolute before:inset-0 before:ml-[23px] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-border before:to-border/20">
           {seriesCourses.map((course, idx) => {
-            const record = mockLearningRecords.find(r => r.courseId === course.id);
+            const record = records.find(r => r.courseId === course.id);
             const isCompleted = record?.progress === 100;
             const inProgress = record && record.progress > 0 && record.progress < 100;
 
@@ -72,7 +74,7 @@ export default function SeriesDetailPage() {
                     <span className="text-xs text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" /> {course.duration}</span>
                   </div>
                   <h3 className="font-bold text-lg mb-2 text-foreground">{course.title}</h3>
-                  <p className="text-sm text-muted-foreground line-clamp-2 mb-4">{course.description}</p>
+                  <p className="text-sm text-muted-foreground line-clamp-2 mb-4">{course.description ?? ""}</p>
 
                   {record ? (
                     <div className="space-y-2 mb-4">

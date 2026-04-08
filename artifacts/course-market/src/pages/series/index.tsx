@@ -1,8 +1,11 @@
-import { mockSeries } from "@/data/mockData";
+import { useListSeries } from "@workspace/api-client-react";
 import { SeriesCard } from "@/components/cards/SeriesCard";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function SeriesListPage() {
+  const { data: seriesList } = useListSeries();
+  const allSeries = seriesList ?? [];
+
   return (
     <div className="flex flex-col min-h-screen">
       <section className="bg-slate-900 text-white py-16 px-4">
@@ -23,7 +26,7 @@ export default function SeriesListPage() {
         </Tabs>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {mockSeries.map(series => (
+          {allSeries.map(series => (
             <SeriesCard key={series.id} series={series} />
           ))}
         </div>

@@ -1,15 +1,18 @@
-import { mockCourses, mockSeries } from "@/data/mockData";
-import { mockAdminUsers } from "@/data/adminUsers";
+import { useListCourses, useListSeries, useListUsers } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Users, Layers, Activity, Star, ArrowRight, BarChart2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 export default function AdminOverviewPage() {
-  const totalCourses = mockCourses.length;
-  const totalSeries = mockSeries.length;
-  const totalUsers = mockAdminUsers.length;
-  const activeUsers = mockAdminUsers.filter(u => u.status === "active").length;
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const { data: seriesList } = useListSeries();
+  const { data: userData } = useListUsers({ limit: 1 });
+
+  const courses = courseData?.data ?? [];
+  const totalCourses = courses.length;
+  const totalSeries = (seriesList ?? []).length;
+  const totalUsers = userData?.total ?? 0;
 
   const stats = [
     {
@@ -19,7 +22,7 @@ export default function AdminOverviewPage() {
       icon: BookOpen,
       color: "text-blue-500",
       bg: "bg-blue-50",
-      trend: "共 " + mockCourses.reduce((a, c) => a + c.lessonCount, 0) + " 节课时",
+      trend: "共 " + courses.reduce((a, c) => a + c.lessonCount, 0) + " 节课时",
     },
     {
       title: "注册用户数",
@@ -28,7 +31,7 @@ export default function AdminOverviewPage() {
       icon: Users,
       color: "text-emerald-500",
       bg: "bg-emerald-50",
-      trend: `${activeUsers} 人活跃`,
+      trend: "平台活跃用户",
     },
     {
       title: "专题数",
@@ -37,16 +40,16 @@ export default function AdminOverviewPage() {
       icon: Layers,
       color: "text-purple-500",
       bg: "bg-purple-50",
-      trend: "共 " + mockSeries.reduce((a, s) => a + s.courseCount, 0) + " 门课程",
+      trend: "系列化学习路径",
     },
     {
       title: "累计学习人次",
-      value: mockCourses.reduce((a, c) => a + c.ratingCount, 0).toLocaleString(),
+      value: courses.reduce((a, c) => a + c.enrollCount, 0).toLocaleString(),
       desc: "次",
       icon: Activity,
       color: "text-orange-500",
       bg: "bg-orange-50",
-      trend: "来自全部 " + mockCourses.length + " 门课程",
+      trend: "来自全部 " + totalCourses + " 门课程",
     },
   ];
 
@@ -81,7 +84,7 @@ export default function AdminOverviewPage() {
     },
   ];
 
-  const recentCourses = [...mockCourses].slice(-5).reverse();
+  const recentCourses = [...courses].slice(-5).reverse();
 
   return (
     <div className="space-y-8">
@@ -151,7 +154,7 @@ export default function AdminOverviewPage() {
           </Button>
         </CardHeader>
         <CardContent className="space-y-3">
-          {recentCourses.map((course, i) => (
+          {recentCourses.map((course) => (
             <div key={course.id} className="flex items-center gap-4 p-2 rounded-lg hover:bg-slate-50 transition-colors">
               <div className={`w-10 h-10 rounded-lg ${course.coverGradient} flex-shrink-0`} />
               <div className="flex-1 min-w-0">

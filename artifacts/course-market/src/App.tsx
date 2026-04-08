@@ -35,8 +35,7 @@ import AdminReportsPage from "@/pages/admin/reports";
 import AdminDictionaryPage from "@/pages/admin/dictionary";
 import AdminHomepagePage from "@/pages/admin/homepage";
 
-import type { Course } from "@/data/mockData";
-import { CreatorCoursesProvider, useCreatorCourses } from "@/contexts/CreatorCoursesContext";
+import { CreatorCoursesProvider } from "@/contexts/CreatorCoursesContext";
 
 const queryClient = new QueryClient();
 
@@ -75,14 +74,7 @@ function CreatorRoute({ children }: { children: React.ReactNode }) {
 }
 
 function CreatorSpaceUploadPage() {
-  const { courses, setCourses } = useCreatorCourses();
-  const handleSave = (updated: Course) => {
-    setCourses(prev => {
-      const exists = prev.find(c => c.id === updated.id);
-      return exists ? prev.map(c => c.id === updated.id ? updated : c) : [...prev, updated];
-    });
-  };
-  return <AdminCourseEditorForCreator allCourses={courses} onSave={handleSave} basePath="/creator-space/courses" />;
+  return <AdminCourseEditorForCreator allCourses={[]} onSave={() => {}} basePath="/creator-space/courses" />;
 }
 
 function CreatorSpaceRoutes() {

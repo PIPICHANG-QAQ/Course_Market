@@ -1,11 +1,14 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { mockUsers } from "../data/mockData";
-
-type User = typeof mockUsers[0];
+import {
+  login as apiLogin,
+  logout as apiLogout,
+  getMe,
+} from "@workspace/api-client-react";
+import type { UserResponse } from "@workspace/api-client-react";
 
 interface AuthContextType {
-  user: User | null;
-  login: (email: string, pass: string) => Promise<User | null>;
+  user: UserResponse | null;
+  login: (email: string, pass: string) => Promise<UserResponse | null>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -13,35 +16,31 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem("auth_user");
-    if (stored) {
-      try {
-        setUser(JSON.parse(stored));
-      } catch (e) {
-        localStorage.removeItem("auth_user");
-      }
-    }
-    setIsLoading(false);
+    getMe()
+      .then(u => setUser(u))
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
   }, []);
 
   const login = async (email: string, pass: string) => {
-    await new Promise(r => setTimeout(r, 600));
-    const found = mockUsers.find(u => u.email === email && u.password === pass);
-    if (found) {
-      setUser(found);
-      localStorage.setItem("auth_user", JSON.stringify(found));
-      return found;
+    try {
+      const u = await apiLogin({ email, password: pass });
+      setUser(u);
+      return u;
+    } catch {
+      return null;
     }
-    return null;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await apiLogout();
+    } catch {}
     setUser(null);
-    localStorage.removeItem("auth_user");
   };
 
   return (

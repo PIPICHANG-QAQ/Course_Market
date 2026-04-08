@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { mockAdminUsers, AdminUser } from "@/data/adminUsers";
-import { mockOrganizations } from "@/data/adminOrgs";
+import { useListUsers, useListOrganizations, type UserResponse } from "@workspace/api-client-react";
 import { useDict } from "@/contexts/DictContext";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -61,8 +60,8 @@ const AVATAR_PALETTE = [
   "bg-cyan-100 text-cyan-700",
 ];
 const avatarColor = (id: string) => {
-  const idx = parseInt(id.replace("user-", ""), 10) % AVATAR_PALETTE.length;
-  return AVATAR_PALETTE[isNaN(idx) ? 0 : idx];
+  const n = id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return AVATAR_PALETTE[n % AVATAR_PALETTE.length];
 };
 
 export default function AdminUsersPage() {
@@ -71,22 +70,33 @@ export default function AdminUsersPage() {
   const gradeItems = getEnabledItems("GRADE");
   const userTagItems = getEnabledItems("USER_TAG");
 
-  const [users, setUsers] = useState<AdminUser[]>(mockAdminUsers);
+  const { data: userData, refetch } = useListUsers({ limit: 200 });
+  const { data: orgData } = useListOrganizations({ limit: 200 });
+  const apiUsers = userData?.data ?? [];
+  const apiOrgs = orgData?.data ?? [];
+
+  const [users, setUsers] = useState<UserResponse[]>([]);
+  const [usersInit, setUsersInit] = useState(false);
+  if (apiUsers.length > 0 && !usersInit) {
+    setUsers(apiUsers);
+    setUsersInit(true);
+  }
+
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher" | "creator">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
-  const [drawerUser, setDrawerUser] = useState<AdminUser | null>(null);
-  const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
-  const [roleToggleTarget, setRoleToggleTarget] = useState<AdminUser | null>(null);
+  const [drawerUser, setDrawerUser] = useState<UserResponse | null>(null);
+  const [editTarget, setEditTarget] = useState<UserResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UserResponse | null>(null);
+  const [roleToggleTarget, setRoleToggleTarget] = useState<UserResponse | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<UserForm>(defaultForm);
   const { toast } = useToast();
 
-  const getOrg = (orgId: string) => mockOrganizations.find(o => o.id === orgId);
+  const getOrg = (orgId: string) => apiOrgs.find(o => o.id === orgId);
 
   const filtered = users.filter(u => {
-    const matchSearch = u.name.includes(search) || u.email.includes(search) || u.school.includes(search);
+    const matchSearch = u.name.includes(search) || u.email.includes(search) || (u.school ?? "").includes(search);
     const matchRole = roleFilter === "all" || u.role === roleFilter;
     const matchStatus = statusFilter === "all" || u.status === statusFilter;
     return matchSearch && matchRole && matchStatus;
@@ -102,18 +112,18 @@ export default function AdminUsersPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (u: AdminUser, e?: React.MouseEvent) => {
+  const openEdit = (u: UserResponse, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setEditTarget(u);
     setForm({
       name: u.name,
       email: u.email,
-      role: u.role,
-      subject: u.subject,
-      school: u.school,
-      gradeLevel: u.gradeLevel,
-      status: u.status,
-      orgId: u.orgId,
+      role: u.role as "admin" | "teacher" | "creator",
+      subject: u.subject ?? "综合",
+      school: u.school ?? "",
+      gradeLevel: u.gradeLevel ?? "全学段",
+      status: u.status as "active" | "inactive",
+      orgId: u.orgId ?? "",
       tags: u.tags ?? [],
     });
     setDialogOpen(true);
@@ -129,13 +139,14 @@ export default function AdminUsersPage() {
       if (drawerUser?.id === editTarget.id) setDrawerUser(u => u ? { ...u, ...form } : u);
       toast({ title: "用户信息已更新" });
     } else {
-      const newUser: AdminUser = {
+      const newUser: UserResponse = {
         id: `user-${Date.now()}`,
-        avatarInitials: form.name.charAt(0),
-        joinedAt: new Date().toISOString().split("T")[0],
+        createdAt: new Date().toISOString(),
+        avatarInitials: form.name.slice(0, 2),
         coursesCompleted: 0,
         learningHours: 0,
         ...form,
+        tags: form.tags,
       };
       setUsers(prev => [newUser, ...prev]);
       toast({ title: "用户已添加" });
@@ -151,7 +162,7 @@ export default function AdminUsersPage() {
     setDeleteTarget(null);
   };
 
-  const toggleStatus = (u: AdminUser, e?: React.MouseEvent) => {
+  const toggleStatus = (u: UserResponse, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const next = u.status === "active" ? "inactive" : "active";
     setUsers(prev => prev.map(user => user.id === u.id ? { ...user, status: next } : user));
@@ -247,7 +258,7 @@ export default function AdminUsersPage() {
             </TableHeader>
             <TableBody>
               {filtered.map(u => {
-                const org = getOrg(u.orgId);
+                const org = getOrg(u.orgId ?? "");
                 return (
                   <TableRow
                     key={u.id}
@@ -258,7 +269,7 @@ export default function AdminUsersPage() {
                       <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8 shrink-0">
                           <AvatarFallback className={cn("text-xs font-semibold", avatarColor(u.id))}>
-                            {u.avatarInitials}
+                            {u.name.charAt(0)}
                           </AvatarFallback>
                         </Avatar>
                         <div>
@@ -277,8 +288,8 @@ export default function AdminUsersPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-slate-600">{u.subject}</p>
-                      <p className="text-xs text-slate-400">{u.gradeLevel}</p>
+                      <p className="text-sm text-slate-600">{u.subject ?? "-"}</p>
+                      <p className="text-xs text-slate-400">{u.gradeLevel ?? "-"}</p>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
@@ -331,7 +342,7 @@ export default function AdminUsersPage() {
                           : <><UserX className="h-3 w-3" />停用</>}
                       </button>
                     </TableCell>
-                    <TableCell className="text-sm text-slate-400">{u.joinedAt}</TableCell>
+                    <TableCell className="text-sm text-slate-400">{u.createdAt ? new Date(u.createdAt).toLocaleDateString("zh-CN") : "-"}</TableCell>
                     <TableCell className="text-right pr-6" onClick={e => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600" onClick={() => setDrawerUser(u)}>
@@ -364,14 +375,14 @@ export default function AdminUsersPage() {
       <Sheet open={!!drawerUser} onOpenChange={open => !open && setDrawerUser(null)}>
         <SheetContent className="w-full sm:max-w-md overflow-y-auto">
           {drawerUser && (() => {
-            const org = getOrg(drawerUser.orgId);
+            const org = getOrg(drawerUser.orgId ?? "");
             return (
               <>
                 <SheetHeader className="pb-4 border-b border-slate-100">
                   <div className="flex items-start gap-4">
                     <Avatar className="h-14 w-14 shrink-0">
                       <AvatarFallback className={cn("text-2xl font-bold", avatarColor(drawerUser.id))}>
-                        {drawerUser.avatarInitials}
+                        {drawerUser.name.charAt(0)}
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
@@ -427,14 +438,14 @@ export default function AdminUsersPage() {
                       <div className="flex items-center gap-1.5 text-xs text-blue-500 mb-1">
                         <BookOpen className="h-3.5 w-3.5" />完课数
                       </div>
-                      <p className="text-2xl font-bold text-blue-700">{drawerUser.coursesCompleted}</p>
+                      <p className="text-2xl font-bold text-blue-700">—</p>
                       <p className="text-xs text-blue-400">门课程</p>
                     </div>
                     <div className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3">
                       <div className="flex items-center gap-1.5 text-xs text-indigo-500 mb-1">
                         <Clock className="h-3.5 w-3.5" />学习时长
                       </div>
-                      <p className="text-2xl font-bold text-indigo-700">{drawerUser.learningHours}</p>
+                      <p className="text-2xl font-bold text-indigo-700">—</p>
                       <p className="text-xs text-indigo-400">小时</p>
                     </div>
                   </div>
@@ -474,13 +485,13 @@ export default function AdminUsersPage() {
                         ) : <span className="text-slate-400">未分配</span>}
                       </InfoRow>
                       <InfoRow icon={<Tag className="h-3.5 w-3.5 text-slate-400" />} label="学科">
-                        <span className="text-sm text-slate-700">{drawerUser.subject}</span>
+                        <span className="text-sm text-slate-700">{drawerUser.subject ?? "-"}</span>
                       </InfoRow>
                       <InfoRow icon={<GraduationCap className="h-3.5 w-3.5 text-slate-400" />} label="学段">
-                        <span className="text-sm text-slate-700">{drawerUser.gradeLevel}</span>
+                        <span className="text-sm text-slate-700">{drawerUser.gradeLevel ?? "-"}</span>
                       </InfoRow>
                       <InfoRow icon={<UserCheck className="h-3.5 w-3.5 text-slate-400" />} label="注册日期">
-                        <span className="text-sm text-slate-700">{drawerUser.joinedAt}</span>
+                        <span className="text-sm text-slate-700">{drawerUser.createdAt ? new Date(drawerUser.createdAt).toLocaleDateString("zh-CN") : "-"}</span>
                       </InfoRow>
                     </div>
                   </div>
@@ -549,7 +560,7 @@ export default function AdminUsersPage() {
                 onChange={e => setForm(f => ({ ...f, orgId: e.target.value }))}
               >
                 <option value="">— 不指定机构 —</option>
-                {mockOrganizations.map(o => (
+                {apiOrgs.map(o => (
                   <option key={o.id} value={o.id}>{o.name}</option>
                 ))}
               </select>

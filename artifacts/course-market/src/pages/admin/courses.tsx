@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { mockCourses, Course } from "@/data/mockData";
+import { useListCourses, useDeleteCourse, type CourseListItem } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, Pencil, Trash2, Eye, BookOpen, Users, Star, GraduationCap } from "lucide-react";
 import AdminCourseEditor from "./course-editor";
 
-const statusConfig: Record<Course["status"], { label: string; className: string }> = {
+const statusConfig: Record<string, { label: string; className: string }> = {
   published: { label: "已发布", className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   draft: { label: "草稿", className: "bg-amber-100 text-amber-700 border-amber-200" },
   archived: { label: "已归档", className: "bg-slate-100 text-slate-600 border-slate-200" },
@@ -24,24 +24,30 @@ const statusConfig: Record<Course["status"], { label: string; className: string 
 export default function AdminCoursesPage() {
   const { id } = useParams<{ id?: string }>();
   const { toast } = useToast();
-  const [courses, setCourses] = useState<Course[]>(mockCourses);
+  const { data: courseData, refetch } = useListCourses({ limit: 200 });
+  const courses = courseData?.data ?? [];
+  const deleteMutation = useDeleteCourse();
+
   const [search, setSearch] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<Course | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CourseListItem | null>(null);
 
   const isEditing = !!id;
 
-  const handleSave = (updated: Course) => {
-    setCourses(prev => {
-      const exists = prev.find(c => c.id === updated.id);
-      return exists ? prev.map(c => c.id === updated.id ? updated : c) : [...prev, updated];
-    });
-  };
-
   const handleDelete = () => {
     if (!deleteTarget) return;
-    setCourses(prev => prev.filter(c => c.id !== deleteTarget.id));
-    toast({ title: `已删除课程「${deleteTarget.title}」` });
-    setDeleteTarget(null);
+    deleteMutation.mutate(
+      { id: deleteTarget.id },
+      {
+        onSuccess: () => {
+          toast({ title: `已删除课程「${deleteTarget.title}」` });
+          setDeleteTarget(null);
+          refetch();
+        },
+        onError: () => {
+          toast({ title: "删除失败", variant: "destructive" });
+        },
+      }
+    );
   };
 
   const filtered = courses.filter(c =>
@@ -51,10 +57,8 @@ export default function AdminCoursesPage() {
   );
 
   if (isEditing) {
-    return <AdminCourseEditor allCourses={courses} onSave={handleSave} />;
+    return <AdminCourseEditor allCourses={courses} onSave={() => refetch()} />;
   }
-
-  const totalLectures = (c: Course) => c.sections.reduce((a, s) => a + s.lectures.length, 0);
 
   return (
     <div className="space-y-6">
@@ -83,7 +87,7 @@ export default function AdminCoursesPage() {
         </div>
         <div className="bg-card border border-border/50 rounded-xl p-4 flex items-center gap-3">
           <div className="bg-amber-50 p-2.5 rounded-lg"><Star className="h-5 w-5 text-amber-500" /></div>
-          <div><div className="text-2xl font-bold">{(courses.reduce((a, c) => a + c.rating, 0) / courses.length).toFixed(1)}</div><div className="text-xs text-muted-foreground">平均评分</div></div>
+          <div><div className="text-2xl font-bold">{courses.length > 0 ? (courses.reduce((a, c) => a + c.rating, 0) / courses.length).toFixed(1) : "0"}</div><div className="text-xs text-muted-foreground">平均评分</div></div>
         </div>
       </div>
 
@@ -101,7 +105,7 @@ export default function AdminCoursesPage() {
                 <TableHead className="w-[320px]">课程</TableHead>
                 <TableHead>学科</TableHead>
                 <TableHead>类型</TableHead>
-                <TableHead>章节/讲次</TableHead>
+                <TableHead>课时</TableHead>
                 <TableHead>报名人数</TableHead>
                 <TableHead>评分</TableHead>
                 <TableHead>状态</TableHead>
@@ -125,9 +129,7 @@ export default function AdminCoursesPage() {
                   <TableCell><span className="text-sm">{course.subject}</span></TableCell>
                   <TableCell><Badge variant="outline" className="text-xs font-normal">{course.courseType}</Badge></TableCell>
                   <TableCell>
-                    <span className="text-sm text-muted-foreground">
-                      {course.sections.length}章 / {totalLectures(course)}讲
-                    </span>
+                    <span className="text-sm text-muted-foreground">{course.lessonCount}讲</span>
                   </TableCell>
                   <TableCell><span className="text-sm">{course.enrollCount.toLocaleString()}</span></TableCell>
                   <TableCell>
@@ -137,8 +139,8 @@ export default function AdminCoursesPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={`text-xs ${statusConfig[course.status].className}`}>
-                      {statusConfig[course.status].label}
+                    <Badge variant="outline" className={`text-xs ${(statusConfig[course.status] ?? statusConfig.draft).className}`}>
+                      {(statusConfig[course.status] ?? statusConfig.draft).label}
                     </Badge>
                   </TableCell>
                   <TableCell>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams, Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import type { Course } from "@/data/mockData";
+import type { CourseListItem } from "@workspace/api-client-react";
 import { useCreatorCourses } from "@/contexts/CreatorCoursesContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,12 +14,12 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Pencil, Trash2, Eye, GraduationCap, Star } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, GraduationCap } from "lucide-react";
 import AdminCourseEditor from "./admin/course-editor";
 
 const BASE = "/creator-space";
 
-const statusConfig: Record<Course["status"], { label: string; className: string }> = {
+const statusConfig: Record<string, { label: string; className: string }> = {
   published: { label: "已发布", className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   draft: { label: "草稿", className: "bg-amber-100 text-amber-700 border-amber-200" },
   archived: { label: "已归档", className: "bg-slate-100 text-slate-600 border-slate-200" },
@@ -29,25 +29,27 @@ export default function CreatorCoursesListPage() {
   const { user } = useAuth();
   const { id } = useParams<{ id?: string }>();
   const { toast } = useToast();
-  const { courses, setCourses } = useCreatorCourses();
+  const { courses, refetch } = useCreatorCourses();
   const [search, setSearch] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<Course | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CourseListItem | null>(null);
 
   if (!user || user.role !== "creator") return <Navigate to="/home" replace />;
 
   const isEditing = !!id;
 
-  const handleSave = (updated: Course) => {
-    setCourses(prev => {
-      const exists = prev.find(c => c.id === updated.id);
-      return exists ? prev.map(c => c.id === updated.id ? updated : c) : [...prev, updated];
-    });
+  const handleSave = async () => {
+    await refetch();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    setCourses(prev => prev.filter(c => c.id !== deleteTarget.id));
-    toast({ title: `已删除课程「${deleteTarget.title}」` });
+    try {
+      await fetch(`/api/courses/${deleteTarget.id}`, { method: "DELETE", credentials: "include" });
+      toast({ title: `已删除课程「${deleteTarget.title}」` });
+      await refetch();
+    } catch {
+      toast({ title: "删除失败", variant: "destructive" });
+    }
     setDeleteTarget(null);
   };
 
@@ -60,8 +62,6 @@ export default function CreatorCoursesListPage() {
   if (isEditing) {
     return <AdminCourseEditor allCourses={courses} onSave={handleSave} basePath={`${BASE}/courses`} />;
   }
-
-  const totalLectures = (c: Course) => c.sections.reduce((a, s) => a + s.lectures.length, 0);
 
   return (
     <div className="space-y-6">
@@ -104,49 +104,52 @@ export default function CreatorCoursesListPage() {
                   </TableCell>
                 </TableRow>
               )}
-              {filtered.map(course => (
-                <TableRow key={course.id} className="hover:bg-muted/30">
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-lg shrink-0 ${course.coverGradient}`} />
-                      <div className="min-w-0">
-                        <p className="font-medium text-sm truncate max-w-[220px]">{course.title}</p>
-                        <p className="text-xs text-muted-foreground">{course.instructor}</p>
+              {filtered.map(course => {
+                const sc = statusConfig[course.status] ?? statusConfig.draft;
+                return (
+                  <TableRow key={course.id} className="hover:bg-muted/30">
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-lg shrink-0 ${course.coverGradient}`} />
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm truncate max-w-[220px]">{course.title}</p>
+                          <p className="text-xs text-muted-foreground">{course.instructor}</p>
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <span className="text-xs font-medium">{course.subject}</span>
-                      <span className="text-xs text-muted-foreground">{course.gradeLevel}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={`text-xs ${statusConfig[course.status].className}`}>
-                      {statusConfig[course.status].label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right text-sm">{course.enrollCount.toLocaleString()}</TableCell>
-                  <TableCell className="text-right text-sm">
-                    <span className="text-amber-500 font-medium">★ {course.rating.toFixed(1)}</span>
-                  </TableCell>
-                  <TableCell className="text-right text-sm text-muted-foreground">{totalLectures(course)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" asChild>
-                        <Link to={`${BASE}/courses/${course.id}`}><Pencil className="h-3.5 w-3.5" /></Link>
-                      </Button>
-                      <Button
-                        variant="ghost" size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => setDeleteTarget(course)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium">{course.subject}</span>
+                        <span className="text-xs text-muted-foreground">{course.gradeLevel}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={`text-xs ${sc.className}`}>
+                        {sc.label}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right text-sm">{course.enrollCount.toLocaleString()}</TableCell>
+                    <TableCell className="text-right text-sm">
+                      <span className="text-amber-500 font-medium">★ {course.rating.toFixed(1)}</span>
+                    </TableCell>
+                    <TableCell className="text-right text-sm text-muted-foreground">{course.lessonCount}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" asChild>
+                          <Link to={`${BASE}/courses/${course.id}`}><Pencil className="h-3.5 w-3.5" /></Link>
+                        </Button>
+                        <Button
+                          variant="ghost" size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => setDeleteTarget(course)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

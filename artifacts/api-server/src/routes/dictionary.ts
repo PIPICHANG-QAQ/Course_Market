@@ -11,7 +11,7 @@ import { requireAuth, requireRole } from "../lib/auth";
 
 const router: IRouter = Router();
 
-router.get("/dicts", requireAuth, requireRole("admin"), async (_req, res) => {
+router.get("/dicts", requireAuth, async (_req, res) => {
   const groups = await db.query.dictGroups.findMany({
     with: { items: { orderBy: (i, { asc }) => [asc(i.sortOrder)] } },
     orderBy: (g, { asc }) => [asc(g.sortOrder)],
@@ -82,6 +82,16 @@ router.put("/dicts/items/:id", requireAuth, requireRole("admin"), async (req, re
   }
 
   res.json(updated);
+});
+
+router.delete("/dicts/groups/:id", requireAuth, requireRole("admin"), async (req, res) => {
+  await db.delete(dictItems).where(eq(dictItems.groupId, req.params.id));
+  const [deleted] = await db.delete(dictGroups).where(eq(dictGroups.id, req.params.id)).returning();
+  if (!deleted) {
+    res.status(404).json({ error: "Dict group not found" });
+    return;
+  }
+  res.status(204).send();
 });
 
 router.delete("/dicts/items/:id", requireAuth, requireRole("admin"), async (req, res) => {

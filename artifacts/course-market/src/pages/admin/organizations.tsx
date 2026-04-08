@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { mockOrganizations, Organization } from "@/data/adminOrgs";
-import { mockAdminUsers } from "@/data/adminUsers";
+import { useListOrganizations, useListUsers, type OrgResponse, type UserResponse } from "@workspace/api-client-react";
 import { useDict } from "@/contexts/DictContext";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,11 +48,23 @@ const ORG_GRAD_COLORS = [
 ];
 
 const orgGradient = (id: string) => {
-  const idx = parseInt(id.replace("org-", ""), 10) % ORG_GRAD_COLORS.length;
-  return ORG_GRAD_COLORS[isNaN(idx) ? 0 : idx];
+  const n = id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return ORG_GRAD_COLORS[n % ORG_GRAD_COLORS.length];
 };
 
-type OrgForm = Omit<Organization, "id" | "createdAt">;
+type OrgForm = {
+  name: string;
+  type: string;
+  province: string;
+  city: string;
+  address: string;
+  contactName: string;
+  contactPhone: string;
+  email: string;
+  status: string;
+  note: string;
+  tags: string[];
+};
 
 const defaultForm: OrgForm = {
   name: "",
@@ -79,14 +90,24 @@ export default function AdminOrganizationsPage() {
     return ORG_TYPE_PALETTE[idx >= 0 ? idx % ORG_TYPE_PALETTE.length : 7];
   };
 
-  const [orgs, setOrgs] = useState<Organization[]>(mockOrganizations);
-  const [allUsers] = useState(mockAdminUsers);
+  const { data: orgData } = useListOrganizations({ limit: 200 });
+  const { data: userData } = useListUsers({ limit: 200 });
+  const apiOrgs = orgData?.data ?? [];
+  const allUsers = userData?.data ?? [];
+
+  const [orgs, setOrgs] = useState<OrgResponse[]>([]);
+  const [orgsInit, setOrgsInit] = useState(false);
+  if (apiOrgs.length > 0 && !orgsInit) {
+    setOrgs(apiOrgs);
+    setOrgsInit(true);
+  }
+
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("全部");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
-  const [drawerOrg, setDrawerOrg] = useState<Organization | null>(null);
-  const [editTarget, setEditTarget] = useState<Organization | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Organization | null>(null);
+  const [drawerOrg, setDrawerOrg] = useState<OrgResponse | null>(null);
+  const [editTarget, setEditTarget] = useState<OrgResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<OrgResponse | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<OrgForm>(defaultForm);
   const { toast } = useToast();
@@ -95,7 +116,7 @@ export default function AdminOrganizationsPage() {
   const orgUsers = (orgId: string) => allUsers.filter(u => u.orgId === orgId);
 
   const filtered = orgs.filter(o => {
-    const matchSearch = o.name.includes(search) || o.city.includes(search) || o.contactName.includes(search);
+    const matchSearch = o.name.includes(search) || o.city.includes(search) || (o.contactName ?? "").includes(search);
     const matchType = typeFilter === "全部" || o.type === typeFilter;
     const matchStatus = statusFilter === "all" || o.status === statusFilter;
     return matchSearch && matchType && matchStatus;
@@ -107,11 +128,22 @@ export default function AdminOrganizationsPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (org: Organization, e?: React.MouseEvent) => {
+  const openEdit = (org: OrgResponse, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setEditTarget(org);
-    const { id: _id, createdAt: _c, ...rest } = org;
-    setForm(rest);
+    setForm({
+      name: org.name,
+      type: org.type,
+      province: org.province,
+      city: org.city,
+      address: org.address ?? "",
+      contactName: org.contactName ?? "",
+      contactPhone: org.contactPhone ?? "",
+      email: org.email ?? "",
+      status: org.status,
+      note: org.note ?? "",
+      tags: org.tags ?? [],
+    });
     setDialogOpen(true);
   };
 
@@ -125,9 +157,9 @@ export default function AdminOrganizationsPage() {
       if (drawerOrg?.id === editTarget.id) setDrawerOrg(o => o ? { ...o, ...form } : o);
       toast({ title: "机构信息已更新" });
     } else {
-      const newOrg: Organization = {
+      const newOrg: OrgResponse = {
         id: `org-${Date.now()}`,
-        createdAt: new Date().toISOString().split("T")[0],
+        createdAt: new Date().toISOString(),
         ...form,
       };
       setOrgs(prev => [newOrg, ...prev]);
@@ -144,7 +176,7 @@ export default function AdminOrganizationsPage() {
     setDeleteTarget(null);
   };
 
-  const toggleStatus = (org: Organization, e?: React.MouseEvent) => {
+  const toggleStatus = (org: OrgResponse, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const next = org.status === "active" ? "inactive" : "active";
     setOrgs(prev => prev.map(o => o.id === org.id ? { ...o, status: next } : o));
@@ -279,7 +311,7 @@ export default function AdminOrganizationsPage() {
                   <TableCell className="text-sm text-slate-600">
                     {org.province} · {org.city}
                   </TableCell>
-                  <TableCell className="text-sm text-slate-600">{org.contactName}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{org.contactName ?? "-"}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1 text-sm text-slate-600">
                       <Users className="h-3.5 w-3.5 text-slate-400" />
@@ -301,7 +333,7 @@ export default function AdminOrganizationsPage() {
                         : <><XCircle className="h-3 w-3" />停用</>}
                     </button>
                   </TableCell>
-                  <TableCell className="text-sm text-slate-400">{org.createdAt}</TableCell>
+                  <TableCell className="text-sm text-slate-400">{org.createdAt ? new Date(org.createdAt).toLocaleDateString("zh-CN") : "-"}</TableCell>
                   <TableCell className="text-right pr-6" onClick={e => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600" onClick={() => setDrawerOrg(org)}>
@@ -396,20 +428,20 @@ export default function AdminOrganizationsPage() {
                     <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide">联系信息</h3>
                     <div className="rounded-xl border border-slate-100 bg-slate-50/50 divide-y divide-slate-100">
                       <InfoRow icon={<MapPin className="h-3.5 w-3.5 text-slate-400" />} label="地址">
-                        {drawerOrg.province} {drawerOrg.city} · {drawerOrg.address}
+                        {drawerOrg.province} {drawerOrg.city} · {drawerOrg.address ?? ""}
                       </InfoRow>
                       <InfoRow icon={<Phone className="h-3.5 w-3.5 text-slate-400" />} label="联系人">
-                        {drawerOrg.contactName} · {drawerOrg.contactPhone}
+                        {drawerOrg.contactName ?? "-"} · {drawerOrg.contactPhone ?? "-"}
                       </InfoRow>
                       <InfoRow icon={<Mail className="h-3.5 w-3.5 text-slate-400" />} label="邮箱">
-                        {drawerOrg.email}
+                        {drawerOrg.email ?? "-"}
                       </InfoRow>
                     </div>
                   </div>
 
                   {/* Metadata */}
                   <div className="grid grid-cols-2 gap-3">
-                    <StatCard label="创建日期" value={drawerOrg.createdAt} />
+                    <StatCard label="创建日期" value={drawerOrg.createdAt ? new Date(drawerOrg.createdAt).toLocaleDateString("zh-CN") : "-"} />
                     <StatCard label="用户总数" value={`${members.length} 名`} accent />
                   </div>
 

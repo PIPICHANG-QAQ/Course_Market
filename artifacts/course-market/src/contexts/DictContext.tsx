@@ -1,128 +1,118 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import {
-  DictGroup,
-  Dict,
-  DictItem,
-  defaultDictGroups,
-  defaultDicts,
-} from "@/data/dictData";
+  listDicts,
+  createDictGroup,
+  updateDictGroup,
+  createDictItem,
+  updateDictItem,
+  deleteDictItem,
+} from "@workspace/api-client-react";
+import type {
+  DictGroupResponse,
+  DictItemResponse,
+  CreateDictGroupRequest,
+  UpdateDictGroupRequest,
+  CreateDictItemRequest,
+  UpdateDictItemRequest,
+} from "@workspace/api-client-react";
 
 interface DictContextValue {
-  groups: DictGroup[];
-  dicts: Dict[];
+  groups: DictGroupResponse[];
+  isLoading: boolean;
 
-  getDictsByGroup: (groupId: string) => Dict[];
-  getDictByCode: (code: string) => Dict | undefined;
-  getDictItems: (code: string) => DictItem[];
-  getEnabledItems: (code: string) => DictItem[];
+  getGroupByCode: (code: string) => DictGroupResponse | undefined;
+  getDictItems: (code: string) => DictItemResponse[];
+  getEnabledItems: (code: string) => DictItemResponse[];
 
-  addGroup: (group: Omit<DictGroup, "id">) => void;
-  updateGroup: (id: string, patch: Partial<DictGroup>) => void;
-  deleteGroup: (id: string) => void;
+  addGroup: (data: CreateDictGroupRequest) => Promise<void>;
+  updateGroup: (id: string, data: UpdateDictGroupRequest) => Promise<void>;
+  deleteGroup: (id: string) => Promise<void>;
 
-  addDict: (dict: Omit<Dict, "id">) => void;
-  updateDict: (id: string, patch: Partial<Omit<Dict, "items">>) => void;
-  deleteDict: (id: string) => void;
+  addItem: (data: CreateDictItemRequest) => Promise<void>;
+  updateItemById: (id: string, data: UpdateDictItemRequest) => Promise<void>;
+  deleteItemById: (id: string) => Promise<void>;
 
-  addItem: (dictId: string, item: Omit<DictItem, "id">) => void;
-  updateItem: (dictId: string, itemId: string, patch: Partial<DictItem>) => void;
-  deleteItem: (dictId: string, itemId: string) => void;
-  reorderItems: (dictId: string, items: DictItem[]) => void;
+  refetch: () => Promise<void>;
 }
 
 const DictContext = createContext<DictContextValue | null>(null);
 
-let _gidx = 100;
-let _didx = 100;
-let _iidx = 1000;
-const gid = () => `g${++_gidx}`;
-const did = () => `d${++_didx}`;
-const iid = () => `i${++_iidx}`;
-
 export function DictProvider({ children }: { children: ReactNode }) {
-  const [groups, setGroups] = useState<DictGroup[]>(defaultDictGroups);
-  const [dicts, setDicts] = useState<Dict[]>(defaultDicts);
+  const [groups, setGroups] = useState<DictGroupResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const getDictsByGroup = (groupId: string) =>
-    dicts.filter(d => d.groupId === groupId).sort((a, b) => a.name.localeCompare(b.name));
+  const fetchDicts = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await listDicts();
+      setGroups(data);
+    } catch {
+      setGroups([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
-  const getDictByCode = (code: string) => dicts.find(d => d.code === code);
+  useEffect(() => {
+    fetchDicts();
+  }, [fetchDicts]);
 
-  const getDictItems = (code: string): DictItem[] => {
-    const d = getDictByCode(code);
-    return d ? [...d.items].sort((a, b) => a.sort - b.sort) : [];
+  const getGroupByCode = (code: string) => groups.find(g => g.code === code);
+
+  const getDictItems = (code: string): DictItemResponse[] => {
+    const g = getGroupByCode(code);
+    return g ? [...g.items].sort((a, b) => a.sortOrder - b.sortOrder) : [];
   };
 
-  const getEnabledItems = (code: string): DictItem[] =>
+  const getEnabledItems = (code: string): DictItemResponse[] =>
     getDictItems(code).filter(i => i.enabled);
 
-  const addGroup = (group: Omit<DictGroup, "id">) =>
-    setGroups(prev => [...prev, { ...group, id: gid() }]);
-
-  const updateGroup = (id: string, patch: Partial<DictGroup>) =>
-    setGroups(prev => prev.map(g => g.id === id ? { ...g, ...patch } : g));
-
-  const deleteGroup = (id: string) => {
-    setGroups(prev => prev.filter(g => g.id !== id));
-    setDicts(prev => prev.filter(d => d.groupId !== id));
+  const addGroup = async (data: CreateDictGroupRequest) => {
+    await createDictGroup(data);
+    await fetchDicts();
   };
 
-  const addDict = (dict: Omit<Dict, "id">) =>
-    setDicts(prev => [...prev, { ...dict, id: did() }]);
+  const handleUpdateGroup = async (id: string, data: UpdateDictGroupRequest) => {
+    await updateDictGroup(id, data);
+    await fetchDicts();
+  };
 
-  const updateDict = (id: string, patch: Partial<Omit<Dict, "items">>) =>
-    setDicts(prev => prev.map(d => d.id === id ? { ...d, ...patch } : d));
+  const deleteGroupById = async (id: string) => {
+    const res = await fetch(`/api/dicts/groups/${id}`, { method: "DELETE", credentials: "include" });
+    if (!res.ok) throw new Error("delete failed");
+    await fetchDicts();
+  };
 
-  const deleteDict = (id: string) =>
-    setDicts(prev => prev.filter(d => d.id !== id));
+  const addItem = async (data: CreateDictItemRequest) => {
+    await createDictItem(data);
+    await fetchDicts();
+  };
 
-  const addItem = (dictId: string, item: Omit<DictItem, "id">) =>
-    setDicts(prev =>
-      prev.map(d =>
-        d.id === dictId ? { ...d, items: [...d.items, { ...item, id: iid() }] } : d
-      )
-    );
+  const handleUpdateItem = async (id: string, data: UpdateDictItemRequest) => {
+    await updateDictItem(id, data);
+    await fetchDicts();
+  };
 
-  const updateItem = (dictId: string, itemId: string, patch: Partial<DictItem>) =>
-    setDicts(prev =>
-      prev.map(d =>
-        d.id === dictId
-          ? { ...d, items: d.items.map(i => i.id === itemId ? { ...i, ...patch } : i) }
-          : d
-      )
-    );
-
-  const deleteItem = (dictId: string, itemId: string) =>
-    setDicts(prev =>
-      prev.map(d =>
-        d.id === dictId ? { ...d, items: d.items.filter(i => i.id !== itemId) } : d
-      )
-    );
-
-  const reorderItems = (dictId: string, items: DictItem[]) =>
-    setDicts(prev =>
-      prev.map(d => d.id === dictId ? { ...d, items } : d)
-    );
+  const handleDeleteItem = async (id: string) => {
+    await deleteDictItem(id);
+    await fetchDicts();
+  };
 
   return (
     <DictContext.Provider
       value={{
         groups,
-        dicts,
-        getDictsByGroup,
-        getDictByCode,
+        isLoading,
+        getGroupByCode,
         getDictItems,
         getEnabledItems,
         addGroup,
-        updateGroup,
-        deleteGroup,
-        addDict,
-        updateDict,
-        deleteDict,
+        updateGroup: handleUpdateGroup,
+        deleteGroup: deleteGroupById,
         addItem,
-        updateItem,
-        deleteItem,
-        reorderItems,
+        updateItemById: handleUpdateItem,
+        deleteItemById: handleDeleteItem,
+        refetch: fetchDicts,
       }}
     >
       {children}

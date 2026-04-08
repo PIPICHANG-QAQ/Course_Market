@@ -1,16 +1,53 @@
-import { createContext, useContext, useState, ReactNode } from "react";
-import { mockCourses } from "@/data/mockData";
-import type { Course } from "@/data/mockData";
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import {
+  getCreatorCourses,
+  getCreatorStats,
+} from "@workspace/api-client-react";
+import type { CourseListItem, CreatorStatsResponse } from "@workspace/api-client-react";
+import { useAuth } from "./AuthContext";
 
 const CreatorCoursesContext = createContext<{
-  courses: Course[];
-  setCourses: React.Dispatch<React.SetStateAction<Course[]>>;
+  courses: CourseListItem[];
+  stats: CreatorStatsResponse | null;
+  isLoading: boolean;
+  refetch: () => Promise<void>;
 } | undefined>(undefined);
 
 export function CreatorCoursesProvider({ children }: { children: ReactNode }) {
-  const [courses, setCourses] = useState<Course[]>(mockCourses);
+  const { user } = useAuth();
+  const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [stats, setStats] = useState<CreatorStatsResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchData = useCallback(async () => {
+    if (!user || user.role !== "creator") {
+      setCourses([]);
+      setStats(null);
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const [coursesData, statsData] = await Promise.all([
+        getCreatorCourses(),
+        getCreatorStats(),
+      ]);
+      setCourses(coursesData);
+      setStats(statsData);
+    } catch {
+      setCourses([]);
+      setStats(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
   return (
-    <CreatorCoursesContext.Provider value={{ courses, setCourses }}>
+    <CreatorCoursesContext.Provider value={{ courses, stats, isLoading, refetch: fetchData }}>
       {children}
     </CreatorCoursesContext.Provider>
   );

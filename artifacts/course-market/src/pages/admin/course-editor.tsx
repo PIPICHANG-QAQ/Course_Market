@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { mockCourses, Course, Section, Lecture, CourseMaterial } from "@/data/mockData";
+import { useGetCourse, useCreateCourse, useUpdateCourse, type CourseDetailResponse, type SectionResponse, type LectureResponse, type MaterialResponse, type CourseListItem, type CertificateConfigResponse } from "@workspace/api-client-react";
 import { useDict } from "@/contexts/DictContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,16 +21,36 @@ import {
 } from "lucide-react";
 
 
-type CourseForm = Omit<Course, "id" | "rating" | "ratingCount" | "isFeatured" | "isRecommended" | "enrollCount" | "lessonCount"> & {
+type CourseForm = {
+  title: string;
+  instructor: string;
+  instructorTitle: string;
+  instructorBio: string;
+  subject: string;
+  gradeLevel: string;
+  courseType: string;
+  level: string;
+  tags: string[];
+  description: string;
+  whatYouLearn: string[];
+  requirements: string[];
+  targetAudience: string[];
+  duration: string;
+  coverGradient: string;
+  status: string;
+  relatedCourseIds: string[];
   requiredLectureIds: string[];
+  sections: SectionResponse[];
+  attachments: CourseDetailResponse["attachments"];
+  certificate: CourseDetailResponse["certificate"];
 };
 
-function emptySection(): Section {
-  return { id: `sec-${Date.now()}`, title: "新章节", lectures: [] };
+function emptySection(): SectionResponse {
+  return { id: `sec-${Date.now()}`, title: "新章节", sortOrder: 0, lectures: [] };
 }
 
-function emptyLecture(): Lecture {
-  return { id: `lec-${Date.now()}`, title: "新讲次", type: "video", duration: "00:00", isFree: false, materials: [] };
+function emptyLecture(): LectureResponse {
+  return { id: `lec-${Date.now()}`, title: "新讲次", type: "video", duration: "00:00", isFree: false, sortOrder: 0, materials: [] };
 }
 
 function FileUploadButton({
@@ -75,7 +95,7 @@ function FileUploadButton({
   );
 }
 
-function MaterialUploader({ materials, onChange }: { materials: CourseMaterial[]; onChange: (m: CourseMaterial[]) => void }) {
+function MaterialUploader({ materials, onChange }: { materials: MaterialResponse[]; onChange: (m: MaterialResponse[]) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -83,7 +103,7 @@ function MaterialUploader({ materials, onChange }: { materials: CourseMaterial[]
     const sizeKB = f.size / 1024;
     const sizeStr = sizeKB > 1024 ? `${(sizeKB / 1024).toFixed(1)}MB` : `${Math.round(sizeKB)}KB`;
     const ext = f.name.split(".").pop()?.toLowerCase() || "file";
-    const newMat: CourseMaterial = { id: `mat-${Date.now()}`, filename: f.name, size: sizeStr, type: ext };
+    const newMat: MaterialResponse = { id: `mat-${Date.now()}`, filename: f.name, size: sizeStr, type: ext };
     onChange([...materials, newMat]);
     e.target.value = "";
   };
@@ -107,7 +127,7 @@ function MaterialUploader({ materials, onChange }: { materials: CourseMaterial[]
   );
 }
 
-type AdminCourseEditorProps = { allCourses: Course[]; onSave: (course: Course) => void; basePath?: string };
+type AdminCourseEditorProps = { allCourses: CourseListItem[]; onSave: () => void; basePath?: string };
 
 export default function AdminCourseEditor({ allCourses, onSave, basePath = "/admin/courses" }: AdminCourseEditorProps) {
   const { id } = useParams<{ id: string }>();
@@ -122,21 +142,10 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
   const LEVELS = getEnabledItems("LEVEL").map(i => ({ value: i.value, label: i.label }));
   const TAG_OPTIONS = getEnabledItems("COURSE_TAG").map(i => i.value);
 
-  const existing = isNew ? null : allCourses.find(c => c.id === id) ?? null;
+  const { data: existingDetail } = useGetCourse(isNew ? "" : (id ?? ""), { query: { enabled: !isNew && !!id, queryKey: ["getCourse", id ?? ""] } });
 
-  const [form, setForm] = useState<CourseForm>(() => existing ? {
-    title: existing.title, instructor: existing.instructor, instructorTitle: existing.instructorTitle,
-    instructorBio: existing.instructorBio, subject: existing.subject, gradeLevel: existing.gradeLevel,
-    courseType: existing.courseType, level: existing.level, tags: [...existing.tags],
-    description: existing.description, whatYouLearn: [...existing.whatYouLearn],
-    requirements: [...existing.requirements], targetAudience: [...existing.targetAudience],
-    duration: existing.duration, status: existing.status,
-    sections: JSON.parse(JSON.stringify(existing.sections)),
-    certificate: { ...existing.certificate },
-    coverGradient: existing.coverGradient, relatedCourseIds: [...existing.relatedCourseIds],
-    attachments: [...existing.attachments],
-    requiredLectureIds: [...(existing.requiredLectureIds ?? [])],
-  } : {
+  const [formInit, setFormInit] = useState(false);
+  const [form, setForm] = useState<CourseForm>({
     title: "", instructor: "", instructorTitle: "", instructorBio: "", subject: "数学", gradeLevel: "小学",
     courseType: "精品课", level: "beginner", tags: [], description: "",
     whatYouLearn: [""], requirements: [""], targetAudience: [""],
@@ -146,17 +155,35 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     attachments: [], requiredLectureIds: [],
   });
 
+  if (existingDetail && !formInit) {
+    setFormInit(true);
+    setForm({
+      title: existingDetail.title, instructor: existingDetail.instructor,
+      instructorTitle: existingDetail.instructorTitle ?? "", instructorBio: existingDetail.instructorBio ?? "",
+      subject: existingDetail.subject, gradeLevel: existingDetail.gradeLevel,
+      courseType: existingDetail.courseType, level: existingDetail.level, tags: [...existingDetail.tags],
+      description: existingDetail.description, whatYouLearn: [...(existingDetail.whatYouLearn ?? [])],
+      requirements: [...(existingDetail.requirements ?? [])], targetAudience: [...(existingDetail.targetAudience ?? [])],
+      duration: existingDetail.duration, status: existingDetail.status,
+      sections: JSON.parse(JSON.stringify(existingDetail.sections)),
+      certificate: existingDetail.certificate ? { ...existingDetail.certificate } : { enabled: false, mode: "template", title: "", description: "", issuer: "", sealText: "" },
+      coverGradient: existingDetail.coverGradient, relatedCourseIds: [...(existingDetail.relatedCourseIds ?? [])],
+      attachments: [...existingDetail.attachments],
+      requiredLectureIds: [...(existingDetail.requiredLectureIds ?? [])],
+    });
+  }
+
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingLectureId, setEditingLectureId] = useState<string | null>(null);
-  const [openSections, setOpenSections] = useState<string[]>(() => existing?.sections.map(s => s.id) ?? []);
+  const [openSections, setOpenSections] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [customCertPreview, setCustomCertPreview] = useState<string | null>(null);
   const customCertRef = useRef<HTMLInputElement>(null);
 
   const updateForm = (patch: Partial<CourseForm>) => setForm(prev => ({ ...prev, ...patch }));
 
-  const updateCert = (patch: Partial<typeof form.certificate>) =>
-    updateForm({ certificate: { ...form.certificate, ...patch } });
+  const updateCert = (patch: Partial<CertificateConfigResponse>) =>
+    updateForm({ certificate: { ...(form.certificate ?? { enabled: false, title: "", description: "" }), ...patch } as CertificateConfigResponse });
 
   const handleCustomCertUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -165,7 +192,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     const sizeStr = sizeKB > 1024 ? `${(sizeKB / 1024).toFixed(1)}MB` : `${Math.round(sizeKB)}KB`;
     const isPdf = f.type === "application/pdf";
     const fileType: "image" | "pdf" = isPdf ? "pdf" : "image";
-    updateCert({ customFile: { filename: f.name, size: sizeStr, fileType } });
+    updateCert({ customFilename: f.name, customFileSize: sizeStr, customFileType: fileType });
     if (!isPdf) {
       const reader = new FileReader();
       reader.onload = ev => setCustomCertPreview(ev.target?.result as string);
@@ -185,7 +212,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     setOpenSections(prev => [...prev, s.id]);
   };
 
-  const updateSection = (sId: string, patch: Partial<Section>) =>
+  const updateSection = (sId: string, patch: Partial<SectionResponse>) =>
     setForm(prev => ({
       ...prev,
       sections: prev.sections.map(s => s.id === sId ? { ...s, ...patch } : s),
@@ -224,7 +251,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
     setEditingLectureId(l.id);
   };
 
-  const updateLecture = (sId: string, lId: string, patch: Partial<Lecture>) =>
+  const updateLecture = (sId: string, lId: string, patch: Partial<LectureResponse>) =>
     setForm(prev => ({
       ...prev,
       sections: prev.sections.map(s =>
@@ -245,20 +272,47 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
       requiredLectureIds: prev.requiredLectureIds.filter(id => id !== lId),
     }));
 
-  const handleSave = () => {
+  const createCourseMutation = useCreateCourse();
+  const updateCourseMutation = useUpdateCourse();
+
+  const handleSave = async () => {
     if (!form.title.trim()) { toast({ title: "请填写课程名称", variant: "destructive" }); return; }
     if (!form.instructor.trim()) { toast({ title: "请填写讲师姓名", variant: "destructive" }); return; }
-    const course: Course = {
-      ...(existing ?? {
-        id: `c${Date.now()}`, rating: 4.8, ratingCount: 0, isFeatured: false, isRecommended: false, enrollCount: 0,
-      }),
-      ...form,
-      lessonCount: totalLectures,
-      requiredLectureIds: form.requiredLectureIds,
-    } as Course;
-    onSave(course);
-    toast({ title: isNew ? "课程已创建" : "课程已保存" });
-    navigate(basePath);
+    try {
+      const payload = {
+        title: form.title,
+        instructor: form.instructor,
+        instructorTitle: form.instructorTitle,
+        instructorBio: form.instructorBio,
+        subject: form.subject,
+        gradeLevel: form.gradeLevel,
+        courseType: form.courseType,
+        level: form.level,
+        tags: form.tags,
+        description: form.description,
+        whatYouLearn: form.whatYouLearn.filter(Boolean),
+        requirements: form.requirements.filter(Boolean),
+        targetAudience: form.targetAudience.filter(Boolean),
+        duration: form.duration,
+        coverGradient: form.coverGradient,
+        status: form.status,
+        lessonCount: form.sections.reduce((a, s) => a + s.lectures.length, 0),
+      };
+      if (isNew) {
+        await createCourseMutation.mutateAsync({ data: payload });
+      } else {
+        await updateCourseMutation.mutateAsync({ id: id!, data: {
+          ...payload,
+          relatedCourseIds: form.relatedCourseIds,
+          requiredLectureIds: form.requiredLectureIds,
+        }});
+      }
+      onSave();
+      toast({ title: isNew ? "课程已创建" : "课程已保存" });
+      navigate(basePath);
+    } catch {
+      toast({ title: "保存失败，请重试", variant: "destructive" });
+    }
   };
 
   return (
@@ -269,10 +323,10 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
         </Button>
         <div className="flex-1">
           <h1 className="text-2xl font-bold text-foreground">{isNew ? "新建课程" : "编辑课程"}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{isNew ? "创建一门新的专业发展课程" : `正在编辑：${existing?.title}`}</p>
+          <p className="text-sm text-muted-foreground mt-0.5">{isNew ? "创建一门新的专业发展课程" : `正在编辑：${existingDetail?.title}`}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Select value={form.status} onValueChange={v => updateForm({ status: v as Course["status"] })}>
+          <Select value={form.status} onValueChange={v => updateForm({ status: v })}>
             <SelectTrigger className="w-28">
               <SelectValue />
             </SelectTrigger>
@@ -328,7 +382,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
               </div>
               <div className="space-y-2">
                 <Label>难度级别</Label>
-                <Select value={form.level} onValueChange={v => updateForm({ level: v as Course["level"] })}>
+                <Select value={form.level} onValueChange={v => updateForm({ level: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{LEVELS.map(l => <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>)}</SelectContent>
                 </Select>
@@ -531,7 +585,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                               <Label className="text-xs">讲次类型</Label>
-                              <Select value={lec.type} onValueChange={v => updateLecture(section.id, lec.id, { type: v as Lecture["type"] })}>
+                              <Select value={lec.type} onValueChange={v => updateLecture(section.id, lec.id, { type: v })}>
                                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="video">视频</SelectItem>
@@ -550,9 +604,9 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                             <Label className="text-xs">上传视频</Label>
                             <FileUploadButton
                               label="上传视频文件" accept="video/*" icon={FileVideo}
-                              currentFile={lec.video?.filename ? lec.video : undefined}
+                              currentFile={lec.videoFilename ? { filename: lec.videoFilename, size: lec.videoSize ?? "" } : undefined}
                               onUpload={(filename, size) => updateLecture(section.id, lec.id, {
-                                video: filename ? { filename, size } : undefined
+                                videoFilename: filename || null, videoSize: size || null
                               })}
                             />
                           </div>
@@ -584,12 +638,12 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                 <p className="text-sm text-muted-foreground mt-1">学员完成全部课程内容后，可获得电子证书。可选填。</p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">{form.certificate.enabled ? "已开启" : "已关闭"}</span>
-                <Switch checked={form.certificate.enabled} onCheckedChange={v => updateCert({ enabled: v })} />
+                <span className="text-sm text-muted-foreground">{form.certificate?.enabled ? "已开启" : "已关闭"}</span>
+                <Switch checked={form.certificate?.enabled ?? false} onCheckedChange={v => updateCert({ enabled: v })} />
               </div>
             </div>
 
-            {!form.certificate.enabled && (
+            {!form.certificate?.enabled && (
               <div className="text-center py-10 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
                 <Award className="h-10 w-10 mx-auto mb-3 opacity-30" />
                 <p className="font-medium">暂未开启证书</p>
@@ -597,7 +651,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
               </div>
             )}
 
-            {form.certificate.enabled && (
+            {form.certificate?.enabled && (
               <div className="space-y-5 pt-2 border-t border-border/30">
                 {/* Mode selector */}
                 <div className="grid grid-cols-2 gap-3">
@@ -605,14 +659,14 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                     type="button"
                     onClick={() => updateCert({ mode: "template" })}
                     className={`flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-colors ${
-                      (form.certificate.mode ?? "template") === "template"
+                      (form.certificate?.mode ?? "template") === "template"
                         ? "border-amber-400 bg-amber-50"
                         : "border-border/50 hover:border-amber-200 hover:bg-amber-50/30"
                     }`}
                   >
-                    <LayoutTemplate className={`h-5 w-5 shrink-0 ${(form.certificate.mode ?? "template") === "template" ? "text-amber-600" : "text-muted-foreground"}`} />
+                    <LayoutTemplate className={`h-5 w-5 shrink-0 ${(form.certificate?.mode ?? "template") === "template" ? "text-amber-600" : "text-muted-foreground"}`} />
                     <div>
-                      <p className={`text-sm font-semibold ${(form.certificate.mode ?? "template") === "template" ? "text-amber-800" : "text-foreground"}`}>使用平台模板</p>
+                      <p className={`text-sm font-semibold ${(form.certificate?.mode ?? "template") === "template" ? "text-amber-800" : "text-foreground"}`}>使用平台模板</p>
                       <p className="text-xs text-muted-foreground mt-0.5">配置字段，自动生成精美证书</p>
                     </div>
                   </button>
@@ -620,41 +674,41 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                     type="button"
                     onClick={() => updateCert({ mode: "custom" })}
                     className={`flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-colors ${
-                      form.certificate.mode === "custom"
+                      form.certificate?.mode === "custom"
                         ? "border-blue-400 bg-blue-50"
                         : "border-border/50 hover:border-blue-200 hover:bg-blue-50/30"
                     }`}
                   >
-                    <Upload className={`h-5 w-5 shrink-0 ${form.certificate.mode === "custom" ? "text-blue-600" : "text-muted-foreground"}`} />
+                    <Upload className={`h-5 w-5 shrink-0 ${form.certificate?.mode === "custom" ? "text-blue-600" : "text-muted-foreground"}`} />
                     <div>
-                      <p className={`text-sm font-semibold ${form.certificate.mode === "custom" ? "text-blue-800" : "text-foreground"}`}>上传自定义证书</p>
+                      <p className={`text-sm font-semibold ${form.certificate?.mode === "custom" ? "text-blue-800" : "text-foreground"}`}>上传自定义证书</p>
                       <p className="text-xs text-muted-foreground mt-0.5">支持图片（JPG/PNG）或 PDF</p>
                     </div>
                   </button>
                 </div>
 
                 {/* Template mode */}
-                {(form.certificate.mode ?? "template") === "template" && (
+                {(form.certificate?.mode ?? "template") === "template" && (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-4">
                       <div className="space-y-2">
                         <Label>证书标题 <span className="text-muted-foreground font-normal text-xs ml-1">（颁发给学员的证书名称）</span></Label>
-                        <Input placeholder="如：高中英语读写教学证书" value={form.certificate.title}
+                        <Input placeholder="如：高中英语读写教学证书" value={form.certificate?.title}
                           onChange={e => updateCert({ title: e.target.value })} />
                       </div>
                       <div className="space-y-2">
                         <Label>颁发说明 <span className="text-muted-foreground font-normal text-xs ml-1">（颁发条件）</span></Label>
-                        <Input placeholder="如：完成本课程所有内容后颁发" value={form.certificate.description}
+                        <Input placeholder="如：完成本课程所有内容后颁发" value={form.certificate?.description}
                           onChange={e => updateCert({ description: e.target.value })} />
                       </div>
                       <div className="space-y-2">
                         <Label>颁发机构 <span className="text-muted-foreground font-normal text-xs ml-1">（选填）</span></Label>
-                        <Input placeholder="课程超市 · 教师专业发展平台" value={form.certificate.issuer ?? ""}
+                        <Input placeholder="课程超市 · 教师专业发展平台" value={form.certificate?.issuer ?? ""}
                           onChange={e => updateCert({ issuer: e.target.value })} />
                       </div>
                       <div className="space-y-2">
                         <Label>认证文字 <span className="text-muted-foreground font-normal text-xs ml-1">（选填）</span></Label>
-                        <Input placeholder="官方认证" value={form.certificate.sealText ?? ""}
+                        <Input placeholder="官方认证" value={form.certificate?.sealText ?? ""}
                           onChange={e => updateCert({ sealText: e.target.value })} />
                       </div>
                     </div>
@@ -669,7 +723,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                           <div className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-300" />
                         </div>
                         <div>
-                          <p className="text-amber-600 text-[10px] font-medium tracking-widest">{form.certificate.issuer || "课程超市 · 教师专业发展平台"}</p>
+                          <p className="text-amber-600 text-[10px] font-medium tracking-widest">{form.certificate?.issuer || "课程超市 · 教师专业发展平台"}</p>
                           <p className="text-lg font-bold text-amber-900 tracking-wide">结 业 证 书</p>
                         </div>
                         <div className="w-12 h-0.5 bg-gradient-to-r from-amber-300 via-orange-400 to-amber-300 rounded-full mx-auto" />
@@ -683,9 +737,9 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                           <p className="text-[10px] text-slate-400">{form.instructor || "讲师姓名"}</p>
                         </div>
                         <div className="bg-amber-100/60 rounded-lg px-4 py-2.5 space-y-1.5">
-                          <p className="text-xs font-semibold text-amber-800">{form.certificate.title || "证书名称"}</p>
-                          {form.certificate.description && (
-                            <p className="text-[10px] text-amber-700">{form.certificate.description}</p>
+                          <p className="text-xs font-semibold text-amber-800">{form.certificate?.title || "证书名称"}</p>
+                          {form.certificate?.description && (
+                            <p className="text-[10px] text-amber-700">{form.certificate?.description}</p>
                           )}
                           <div className="flex justify-center gap-6 mt-1">
                             {(form.whatYouLearn.filter(w => w.trim()).slice(0, 3)).map((w, i) => (
@@ -703,7 +757,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                           </div>
                           <div className="flex flex-col items-center">
                             <Award className="h-6 w-6 text-amber-500" />
-                            <p className="text-[9px] font-medium text-amber-700">{form.certificate.sealText || "官方认证"}</p>
+                            <p className="text-[9px] font-medium text-amber-700">{form.certificate?.sealText || "官方认证"}</p>
                           </div>
                           <div className="text-center">
                             <div className="w-14 h-px bg-slate-300 mb-1 mx-auto" />
@@ -716,7 +770,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                 )}
 
                 {/* Custom upload mode */}
-                {form.certificate.mode === "custom" && (
+                {form.certificate?.mode === "custom" && (
                   <div className="space-y-4">
                     <input
                       ref={customCertRef}
@@ -725,7 +779,7 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                       className="hidden"
                       onChange={handleCustomCertUpload}
                     />
-                    {!form.certificate.customFile ? (
+                    {!form.certificate?.customFilename ? (
                       <button
                         type="button"
                         onClick={() => customCertRef.current?.click()}
@@ -740,32 +794,32 @@ export default function AdminCourseEditor({ allCourses, onSave, basePath = "/adm
                     ) : (
                       <div className="space-y-3">
                         <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-xl p-4">
-                          {form.certificate.customFile.fileType === "image"
+                          {form.certificate?.customFileType === "image"
                             ? <ImageIcon className="h-6 w-6 text-blue-500 shrink-0" />
                             : <FileText className="h-6 w-6 text-blue-500 shrink-0" />
                           }
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-blue-800 truncate">{form.certificate.customFile.filename}</p>
-                            <p className="text-xs text-blue-500">{form.certificate.customFile.size} · {form.certificate.customFile.fileType === "pdf" ? "PDF 文档" : "图片"}</p>
+                            <p className="text-sm font-medium text-blue-800 truncate">{form.certificate?.customFilename}</p>
+                            <p className="text-xs text-blue-500">{form.certificate?.customFileSize} · {form.certificate?.customFileType === "pdf" ? "PDF 文档" : "图片"}</p>
                           </div>
                           <Button
                             type="button" variant="ghost" size="sm"
                             className="text-muted-foreground shrink-0"
-                            onClick={() => { updateCert({ customFile: undefined }); setCustomCertPreview(null); }}
+                            onClick={() => { updateCert({ customFilename: null, customFileSize: null, customFileType: null }); setCustomCertPreview(null); }}
                           >
                             <X className="h-4 w-4" />
                           </Button>
                         </div>
-                        {form.certificate.customFile.fileType === "image" && customCertPreview && (
+                        {form.certificate?.customFileType === "image" && customCertPreview && (
                           <div className="rounded-xl overflow-hidden border border-border/50 shadow-sm">
                             <img src={customCertPreview} alt="证书预览" className="w-full object-contain max-h-[400px]" />
                           </div>
                         )}
-                        {form.certificate.customFile.fileType === "pdf" && (
+                        {form.certificate?.customFileType === "pdf" && (
                           <div className="bg-slate-50 border border-border/50 rounded-xl p-8 text-center space-y-2">
                             <FileText className="h-12 w-12 text-slate-300 mx-auto" />
                             <p className="text-sm text-slate-500">PDF 证书已上传</p>
-                            <p className="text-xs text-slate-400">{form.certificate.customFile.filename}</p>
+                            <p className="text-xs text-slate-400">{form.certificate?.customFilename}</p>
                           </div>
                         )}
                         <Button

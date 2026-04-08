@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { mockCourses } from "@/data/mockData";
+import { useGetCourse, useListCourses, useListRatings, useSubmitRating, type AttachmentResponse } from "@workspace/api-client-react";
 import { useLearning } from "@/contexts/LearningContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,6 @@ import {
   CheckCircle2, Lock, Users, ChevronLeft, FileText, Download, Target,
   Layers, Sparkles, LayoutTemplate, ClipboardList, FolderOpen, MessageSquare,
 } from "lucide-react";
-import type { AttachmentCategory, CourseAttachment } from "@/data/mockData";
 import { CourseCard } from "@/components/cards/CourseCard";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,7 +26,7 @@ const levelLabels: Record<string, string> = {
   beginner: "入门级", intermediate: "进阶级", advanced: "高级", all: "全适用",
 };
 
-const CATEGORY_META: Record<AttachmentCategory, {
+const CATEGORY_META: Record<string, {
   label: string;
   icon: React.ElementType;
   iconBg: string;
@@ -71,16 +70,24 @@ const CATEGORY_META: Record<AttachmentCategory, {
   },
 };
 
+const DEFAULT_CATEGORY_META = {
+  label: "文件",
+  icon: FileText,
+  iconBg: "bg-slate-100",
+  iconColor: "text-slate-600",
+  badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+};
+
 function AttachmentRow({
   attachment,
   enrolled,
   onDownload,
 }: {
-  attachment: CourseAttachment;
+  attachment: AttachmentResponse;
   enrolled: boolean;
   onDownload: (name: string) => void;
 }) {
-  const meta = CATEGORY_META[attachment.category];
+  const meta = CATEGORY_META[attachment.category] ?? DEFAULT_CATEGORY_META;
   const Icon = meta.icon;
   const canDownload = enrolled || !attachment.requiresEnrollment;
 
@@ -158,13 +165,21 @@ export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const { user } = useAuth();
-  const { isEnrolled, getRecord, enroll, toggleFavorite, completeLecture, hasCertificate, hasRated, submitRating, getCourseRatings } = useLearning();
+  const { isEnrolled, getRecord, enroll, toggleFavorite, completeLecture, hasCertificate } = useLearning();
 
-  const course = mockCourses.find(c => c.id === id);
+  const { data: course, isLoading } = useGetCourse(id!);
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const { data: courseRatings = [] } = useListRatings({ courseId: id! });
+  const createRating = useSubmitRating();
+
   const [activeLectureId, setActiveLectureId] = useState<string | null>(null);
   const [ratingDialogOpen, setRatingDialogOpen] = useState(false);
   const [ratingStars, setRatingStars] = useState(5);
   const [ratingComment, setRatingComment] = useState("");
+
+  if (isLoading) {
+    return <div className="container mx-auto py-20 text-center text-muted-foreground">加载中...</div>;
+  }
 
   if (!course) {
     return (
@@ -178,9 +193,11 @@ export default function CourseDetailPage() {
   const record = getRecord(course.id);
   const enrolled = isEnrolled(course.id);
   const hasCert = hasCertificate(course.id);
-  const relatedCourses = mockCourses.filter(c => course.relatedCourseIds.includes(c.id));
-  const courseRatings = getCourseRatings(course.id);
-  const alreadyRated = user ? hasRated(course.id, user.id) : false;
+  const allCourses = courseData?.data ?? [];
+  const relatedCourses = (course.relatedCourseIds ?? [])
+    .map(rid => allCourses.find(c => c.id === rid))
+    .filter(Boolean);
+  const alreadyRated = user ? courseRatings.some(r => r.userId === user.id) : false;
 
   const allLectures = course.sections.flatMap(s => s.lectures);
   const totalLectures = allLectures.length;
@@ -216,9 +233,15 @@ export default function CourseDetailPage() {
 
   const handleSubmitRating = () => {
     if (!user) return;
-    submitRating(course.id, ratingStars, ratingComment, user.name, user.id);
-    setRatingDialogOpen(false);
-    toast({ title: "评分已提交，感谢您的反馈！" });
+    createRating.mutate(
+      { data: { courseId: course.id, stars: ratingStars, comment: ratingComment || undefined } },
+      {
+        onSuccess: () => {
+          setRatingDialogOpen(false);
+          toast({ title: "评分已提交，感谢您的反馈！" });
+        },
+      }
+    );
   };
 
   const handleDownload = (name: string) => {
@@ -242,7 +265,7 @@ export default function CourseDetailPage() {
                 <Badge className="bg-primary/80 text-white border-none text-xs">{course.subject}</Badge>
                 <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{course.gradeLevel}</Badge>
                 <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{course.courseType}</Badge>
-                <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{levelLabels[course.level]}</Badge>
+                <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs">{levelLabels[course.level] ?? course.level}</Badge>
               </div>
               <h1 className="text-2xl lg:text-3xl font-bold leading-tight mb-3">{course.title}</h1>
               <p className="text-slate-300 text-base leading-relaxed mb-4">{course.description}</p>
@@ -270,7 +293,7 @@ export default function CourseDetailPage() {
                   {course.instructor.charAt(0)}
                 </div>
                 <span className="font-medium text-white">{course.instructor}</span>
-                <span className="text-slate-400">{course.instructorTitle}</span>
+                {course.instructorTitle && <span className="text-slate-400">{course.instructorTitle}</span>}
               </div>
             </div>
             <div className="lg:w-[340px] shrink-0">
@@ -310,7 +333,7 @@ export default function CourseDetailPage() {
                     <Heart className={`mr-2 h-4 w-4 ${record?.isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
                     {record?.isFavorited ? '取消收藏' : '收藏课程'}
                   </Button>
-                  {hasCert && course.certificate.enabled && (
+                  {hasCert && course.certificate?.enabled && (
                     <Link to={`/certificate/${course.id}`} className="block">
                       <Button variant="outline" className="w-full border-amber-500/50 text-amber-400 hover:text-amber-300 hover:border-amber-400">
                         <Award className="h-4 w-4 mr-2" />查看结业证书
@@ -351,8 +374,8 @@ export default function CourseDetailPage() {
                     </div>
                     <p className="text-lg font-semibold">{activeLecture.title}</p>
                     {activeSection && <p className="text-sm text-white/70 mt-1">{activeSection.title}</p>}
-                    {activeLecture.video && (
-                      <p className="text-xs text-white/50 mt-2">{activeLecture.video.filename}</p>
+                    {activeLecture.videoFilename && (
+                      <p className="text-xs text-white/50 mt-2">{activeLecture.videoFilename}</p>
                     )}
                   </div>
                   <div className="absolute bottom-3 right-3 bg-black/60 px-2 py-1 rounded text-xs font-mono z-10">
@@ -417,7 +440,7 @@ export default function CourseDetailPage() {
                 <div className="bg-card border border-border/50 rounded-xl p-6 space-y-4">
                   <h3 className="font-bold text-lg flex items-center gap-2"><Target className="h-5 w-5 text-primary" />学完本课程，你将能够</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {course.whatYouLearn.map((item, i) => (
+                    {(course.whatYouLearn ?? []).map((item, i) => (
                       <div key={i} className="flex items-start gap-2.5">
                         <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                         <span className="text-sm text-foreground">{item}</span>
@@ -426,11 +449,11 @@ export default function CourseDetailPage() {
                   </div>
                 </div>
 
-                {course.requirements.length > 0 && (
+                {(course.requirements ?? []).length > 0 && (
                   <div className="bg-card border border-border/50 rounded-xl p-6 space-y-3">
                     <h3 className="font-bold text-base">学习前提</h3>
                     <ul className="space-y-2">
-                      {course.requirements.map((r, i) => (
+                      {(course.requirements ?? []).map((r, i) => (
                         <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
                           <span className="text-primary mt-0.5">•</span>{r}
                         </li>
@@ -439,11 +462,11 @@ export default function CourseDetailPage() {
                   </div>
                 )}
 
-                {course.targetAudience.length > 0 && (
+                {(course.targetAudience ?? []).length > 0 && (
                   <div className="bg-card border border-border/50 rounded-xl p-6 space-y-3">
                     <h3 className="font-bold text-base">适合哪些人学习</h3>
                     <ul className="space-y-2">
-                      {course.targetAudience.map((a, i) => (
+                      {(course.targetAudience ?? []).map((a, i) => (
                         <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
                           <span className="text-primary mt-0.5">•</span>{a}
                         </li>
@@ -522,8 +545,8 @@ export default function CourseDetailPage() {
                     </div>
                     <div>
                       <h3 className="text-xl font-bold">{course.instructor}</h3>
-                      <p className="text-primary text-sm mt-0.5 font-medium">{course.instructorTitle}</p>
-                      <p className="text-muted-foreground text-sm mt-3 leading-relaxed">{course.instructorBio}</p>
+                      {course.instructorTitle && <p className="text-primary text-sm mt-0.5 font-medium">{course.instructorTitle}</p>}
+                      {course.instructorBio && <p className="text-muted-foreground text-sm mt-3 leading-relaxed">{course.instructorBio}</p>}
                     </div>
                   </div>
                 </div>
@@ -574,7 +597,7 @@ export default function CourseDetailPage() {
                   {canSubmitRating && (
                     <div className="flex items-center justify-between gap-3 bg-violet-50 border border-violet-200 rounded-xl px-4 py-3">
                       <div>
-                        <p className="text-sm font-medium text-violet-800">您已完成结课标准 🎉</p>
+                        <p className="text-sm font-medium text-violet-800">您已完成结课标准</p>
                         <p className="text-xs text-violet-600 mt-0.5">分享您的学习体验，帮助更多人选课</p>
                       </div>
                       <Button
@@ -629,7 +652,7 @@ export default function CourseDetailPage() {
                 <h3 className="font-bold text-lg">相关推荐</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {relatedCourses.map(c => (
-                    <CourseCard key={c.id} course={c} />
+                    <CourseCard key={c!.id} course={c!} />
                   ))}
                 </div>
               </div>

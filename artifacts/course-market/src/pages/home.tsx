@@ -1,6 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { mockCourses, mockSeries, mockLearningRecords } from "@/data/mockData";
+import { useLearning } from "@/contexts/LearningContext";
 import { useHomepage, SectionConfig } from "@/contexts/HomepageContext";
+import { useListCourses, useListSeries } from "@workspace/api-client-react";
 import { CourseCard } from "@/components/cards/CourseCard";
 import { SeriesCard } from "@/components/cards/SeriesCard";
 import { Link } from "react-router-dom";
@@ -23,20 +24,26 @@ const subjectIcons: Record<string, React.ReactNode> = {
 export default function HomePage() {
   const { user } = useAuth();
   const { config } = useHomepage();
+  const { records } = useLearning();
+  const { data: courseData } = useListCourses({ limit: 200 });
+  const { data: seriesList } = useListSeries();
 
-  const inProgressRecords = mockLearningRecords.filter(r => !r.isCompleted && r.progress > 0);
+  const allCourses = courseData?.data ?? [];
+  const allSeries = seriesList ?? [];
+
+  const inProgressRecords = records.filter(r => !r.isCompleted && r.progress > 0);
   const inProgressCourses = inProgressRecords
-    .map(r => ({ course: mockCourses.find(c => c.id === r.courseId), progress: r.progress }))
+    .map(r => ({ course: allCourses.find(c => c.id === r.courseId), progress: r.progress }))
     .filter(i => i.course)
     .slice(0, 2);
 
   const recommendedCourses = config.recommendedCourseIds.length > 0
-    ? config.recommendedCourseIds.map(id => mockCourses.find(c => c.id === id)).filter(Boolean) as typeof mockCourses
-    : mockCourses.filter(c => c.isRecommended).slice(0, 4);
+    ? config.recommendedCourseIds.map(id => allCourses.find(c => c.id === id)).filter(Boolean)
+    : allCourses.filter(c => c.isRecommended).slice(0, 4);
 
   const hotSeriesList = config.hotSeriesIds.length > 0
-    ? config.hotSeriesIds.map(id => mockSeries.find(s => s.id === id)).filter(Boolean) as typeof mockSeries
-    : mockSeries.slice(0, 3);
+    ? config.hotSeriesIds.map(id => allSeries.find(s => s.id === id)).filter(Boolean)
+    : allSeries.slice(0, 3);
 
   const sortedSections = [...config.sections].sort((a, b) => a.order - b.order);
 
@@ -58,7 +65,7 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {recommendedCourses.map((course) => (
-                <CourseCard key={course.id} course={course} />
+                <CourseCard key={course!.id} course={course!} />
               ))}
             </div>
           </section>
@@ -96,17 +103,18 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {hotSeriesList.map((series) => (
-                <SeriesCard key={series.id} series={series} />
+                <SeriesCard key={series!.id} series={series!} />
               ))}
             </div>
           </section>
         ) : null;
 
       case "stats_bar": {
-        const totalCourses = mockCourses.filter(c => c.status === "published").length;
-        const totalSubjects = new Set(mockCourses.map(c => c.subject)).size;
-        const totalLearners = mockCourses.reduce((sum, c) => sum + c.enrollCount, 0);
-        const totalHours = mockCourses.reduce((sum, c) => {
+        const published = allCourses.filter(c => c.status === "published");
+        const totalCourses = published.length;
+        const totalSubjects = new Set(allCourses.map(c => c.subject)).size;
+        const totalLearners = allCourses.reduce((sum, c) => sum + c.enrollCount, 0);
+        const totalHours = allCourses.reduce((sum, c) => {
           const h = parseFloat(c.duration?.replace(/[^0-9.]/g, "") || "0");
           return sum + (isNaN(h) ? 0 : h);
         }, 0);
@@ -138,7 +146,7 @@ export default function HomePage() {
 
       case "latest_courses": {
         const count = settings?.count ?? 4;
-        const latestCourses = [...mockCourses]
+        const latestCourses = [...allCourses]
           .filter(c => c.status === "published")
           .slice(-count)
           .reverse();

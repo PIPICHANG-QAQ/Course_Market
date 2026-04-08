@@ -9,7 +9,7 @@ const DEFAULT_STATS = { courses: 0, teachers: 0, hours: 0, certificates: 0 };
 
 const router: IRouter = Router();
 
-router.get("/homepage-config", requireAuth, requireRole("admin"), async (_req, res) => {
+router.get("/homepage-config", async (_req, res) => {
   const [config] = await db
     .select()
     .from(homepageConfig)
