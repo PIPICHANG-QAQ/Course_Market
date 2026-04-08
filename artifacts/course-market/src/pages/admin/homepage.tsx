@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useListCourses, useListSeries } from "@workspace/api-client-react";
 import { useHomepage, HeroConfig, SectionConfig, SectionId, SECTION_CATALOG } from "@/contexts/HomepageContext";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -42,23 +42,32 @@ const CATALOG_COLOR_MAP: Record<string, string> = {
 };
 
 export default function AdminHomepagePage() {
-  const { config, updateHero, updateSections, setRecommendedCourseIds, setHotSeriesIds, resetToDefault } = useHomepage();
+  const { config, isLoading: configLoading, updateHero, updateSections, setRecommendedCourseIds, setHotSeriesIds, resetToDefault, saveToServer } = useHomepage();
   const { toast } = useToast();
 
-  const [sections, setSections] = useState<SectionConfig[]>(() =>
-    [...config.sections].sort((a, b) => a.order - b.order)
-  );
+  const [sections, setSections] = useState<SectionConfig[]>([]);
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editCount, setEditCount] = useState<number>(4);
-  const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>(config.recommendedCourseIds);
-  const [selectedSeriesIds, setSelectedSeriesIds] = useState<string[]>(config.hotSeriesIds);
+  const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
+  const [selectedSeriesIds, setSelectedSeriesIds] = useState<string[]>([]);
   const [seriesSearch, setSeriesSearch] = useState("");
   const [seriesSubjectFilter, setSeriesSubjectFilter] = useState("全部");
   const [heroForm, setHeroForm] = useState<HeroConfig>(config.hero);
   const [courseSearch, setCourseSearch] = useState("");
   const [courseSubjectFilter, setCourseSubjectFilter] = useState("全部");
+  const [synced, setSynced] = useState(false);
+
+  useEffect(() => {
+    if (!configLoading && !synced) {
+      setSynced(true);
+      setSections([...config.sections].sort((a, b) => a.order - b.order));
+      setSelectedCourseIds(config.recommendedCourseIds);
+      setSelectedSeriesIds(config.hotSeriesIds);
+      setHeroForm(config.hero);
+    }
+  }, [configLoading, synced, config]);
 
   const { data: courseData } = useListCourses({ limit: 200 });
   const { data: seriesData } = useListSeries();
@@ -178,14 +187,24 @@ export default function AdminHomepagePage() {
 
   const cancelEdit = () => setEditingId(null);
 
-  const saveSections = () => {
+  const saveSections = async () => {
     updateSections(sections);
-    toast({ title: "保存成功", description: "首页模块配置已更新" });
+    try {
+      await saveToServer({ sections });
+      toast({ title: "保存成功", description: "首页模块配置已更新" });
+    } catch {
+      toast({ title: "保存失败", description: "请稍后重试", variant: "destructive" });
+    }
   };
 
-  const saveCourses = () => {
+  const saveCourses = async () => {
     setRecommendedCourseIds(selectedCourseIds);
-    toast({ title: "保存成功", description: `已配置 ${selectedCourseIds.length} 门推荐课程` });
+    try {
+      await saveToServer({ recommendedCourseIds: selectedCourseIds });
+      toast({ title: "保存成功", description: `已配置 ${selectedCourseIds.length} 门推荐课程` });
+    } catch {
+      toast({ title: "保存失败", description: "请稍后重试", variant: "destructive" });
+    }
   };
 
   const addSeries = (id: string) => {
@@ -209,14 +228,24 @@ export default function AdminHomepagePage() {
       return arr;
     });
   };
-  const saveSeries = () => {
+  const saveSeries = async () => {
     setHotSeriesIds(selectedSeriesIds);
-    toast({ title: "保存成功", description: `已配置 ${selectedSeriesIds.length} 个热门专题` });
+    try {
+      await saveToServer({ hotSeriesIds: selectedSeriesIds });
+      toast({ title: "保存成功", description: `已配置 ${selectedSeriesIds.length} 个热门专题` });
+    } catch {
+      toast({ title: "保存失败", description: "请稍后重试", variant: "destructive" });
+    }
   };
 
-  const saveHero = () => {
+  const saveHero = async () => {
     updateHero(heroForm);
-    toast({ title: "保存成功", description: "横幅配置已更新" });
+    try {
+      await saveToServer({ hero: heroForm });
+      toast({ title: "保存成功", description: "横幅配置已更新" });
+    } catch {
+      toast({ title: "保存失败", description: "请稍后重试", variant: "destructive" });
+    }
   };
 
   const handleReset = () => {

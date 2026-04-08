@@ -1,4 +1,6 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { getHomepageConfig, updateHomepageConfig } from "@workspace/api-client-react";
+import type { HomepageConfigResponse } from "@workspace/api-client-react";
 
 export type HeroConfig = {
   title: string;
@@ -99,37 +101,54 @@ function buildDefault(): HomepageConfig {
   };
 }
 
-const STORAGE_KEY = "course_market_homepage";
-
-function loadConfig(): HomepageConfig {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return buildDefault();
-    const parsed = JSON.parse(raw) as HomepageConfig;
-    if (!parsed.sections || !parsed.hero || !parsed.recommendedCourseIds) return buildDefault();
-    return parsed;
-  } catch {
-    return buildDefault();
-  }
+function mapApiToConfig(api: HomepageConfigResponse): HomepageConfig {
+  const layout = api.sectionLayout as Record<string, any> ?? {};
+  return {
+    hero: {
+      title: api.hero?.title ?? "",
+      subtitle: api.hero?.subtitle ?? "",
+      primaryBtnText: layout.primaryBtnText ?? "开始探索课程",
+      primaryBtnLink: layout.primaryBtnLink ?? "/courses",
+      secondaryBtnText: layout.secondaryBtnText ?? "浏览热门专题",
+      secondaryBtnLink: layout.secondaryBtnLink ?? "/series",
+    },
+    sections: Array.isArray(layout.sections) ? layout.sections : DEFAULT_SECTIONS,
+    recommendedCourseIds: api.featuredCourseIds ?? [],
+    hotSeriesIds: Array.isArray(layout.hotSeriesIds) ? layout.hotSeriesIds : [],
+  };
 }
 
 type HomepageContextValue = {
   config: HomepageConfig;
+  isLoading: boolean;
   updateHero: (hero: HeroConfig) => void;
   updateSections: (sections: SectionConfig[]) => void;
   setRecommendedCourseIds: (ids: string[]) => void;
   setHotSeriesIds: (ids: string[]) => void;
   resetToDefault: () => void;
+  saveToServer: (override?: Partial<HomepageConfig>) => Promise<void>;
 };
 
 const HomepageContext = createContext<HomepageContextValue | null>(null);
 
 export function HomepageProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<HomepageConfig>(loadConfig);
+  const [config, setConfig] = useState<HomepageConfig>(buildDefault);
+  const [isLoading, setIsLoading] = useState(true);
+  const configRef = useRef(config);
+  configRef.current = config;
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-  }, [config]);
+    (async () => {
+      try {
+        const api = await getHomepageConfig();
+        setConfig(mapApiToConfig(api));
+      } catch {
+        setConfig(buildDefault());
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+  }, []);
 
   const updateHero = (hero: HeroConfig) => setConfig(prev => ({ ...prev, hero }));
   const updateSections = (sections: SectionConfig[]) => setConfig(prev => ({ ...prev, sections }));
@@ -137,8 +156,25 @@ export function HomepageProvider({ children }: { children: ReactNode }) {
   const setHotSeriesIds = (ids: string[]) => setConfig(prev => ({ ...prev, hotSeriesIds: ids }));
   const resetToDefault = () => setConfig(buildDefault());
 
+  const saveToServer = useCallback(async (override?: Partial<HomepageConfig>) => {
+    const latest = configRef.current;
+    const merged = override ? { ...latest, ...override } : latest;
+    await updateHomepageConfig({
+      hero: { title: merged.hero.title, subtitle: merged.hero.subtitle, searchPlaceholder: merged.hero.subtitle },
+      featuredCourseIds: merged.recommendedCourseIds,
+      sectionLayout: {
+        sections: merged.sections,
+        hotSeriesIds: merged.hotSeriesIds,
+        primaryBtnText: merged.hero.primaryBtnText,
+        primaryBtnLink: merged.hero.primaryBtnLink,
+        secondaryBtnText: merged.hero.secondaryBtnText,
+        secondaryBtnLink: merged.hero.secondaryBtnLink,
+      },
+    });
+  }, []);
+
   return (
-    <HomepageContext.Provider value={{ config, updateHero, updateSections, setRecommendedCourseIds, setHotSeriesIds, resetToDefault }}>
+    <HomepageContext.Provider value={{ config, isLoading, updateHero, updateSections, setRecommendedCourseIds, setHotSeriesIds, resetToDefault, saveToServer }}>
       {children}
     </HomepageContext.Provider>
   );

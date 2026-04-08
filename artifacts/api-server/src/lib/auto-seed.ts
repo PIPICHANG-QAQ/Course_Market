@@ -212,9 +212,10 @@ export async function autoSeedIfEmpty() {
     }
     logger.info(`Seeded ${defaultDictGroups.length} dict groups, ${itemCount} items`);
 
+    const SERIES_IDS: string[] = [];
     for (const s of mockSeries) {
       const realCourseIds = s.courseIds.map((cid: string) => COURSE_IDS[cid]).filter(Boolean);
-      await db.insert(schema.series).values({
+      const [inserted] = await db.insert(schema.series).values({
         title: s.title,
         description: s.description,
         coverGradient: s.coverGradient,
@@ -225,7 +226,8 @@ export async function autoSeedIfEmpty() {
         tags: s.tags,
         courseIds: realCourseIds,
         objectives: s.objectives,
-      });
+      }).returning({ id: schema.series.id });
+      if (inserted) SERIES_IDS.push(inserted.id);
     }
     logger.info(`Seeded ${mockSeries.length} series`);
 
@@ -265,7 +267,18 @@ export async function autoSeedIfEmpty() {
         certificates: 15000,
       },
       featuredCourseIds: featuredIds,
-      sectionLayout: {},
+      sectionLayout: {
+        hotSeriesIds: SERIES_IDS.slice(0, 3),
+        sections: [
+          { id: "recommended_courses", label: "推荐课程", icon: "Award", enabled: true, order: 0 },
+          { id: "subject_grid", label: "按学科探索", icon: "Compass", enabled: true, order: 1 },
+          { id: "hot_series", label: "热门专题", icon: "Layers", enabled: true, order: 2 },
+        ],
+        primaryBtnText: "开始探索课程",
+        primaryBtnLink: "/courses",
+        secondaryBtnText: "浏览热门专题",
+        secondaryBtnLink: "/series",
+      },
     });
     logger.info("Seeded homepage config");
 
