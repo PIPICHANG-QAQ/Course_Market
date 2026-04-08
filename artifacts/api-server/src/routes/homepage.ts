@@ -4,9 +4,12 @@ import { db, homepageConfig } from "@workspace/db";
 import { UpdateHomepageConfigBody } from "@workspace/api-zod";
 import { requireAuth, requireRole } from "../lib/auth";
 
+const DEFAULT_HERO = { title: "", subtitle: "", searchPlaceholder: "" };
+const DEFAULT_STATS = { courses: 0, teachers: 0, hours: 0, certificates: 0 };
+
 const router: IRouter = Router();
 
-router.get("/homepage-config", async (_req, res) => {
+router.get("/homepage-config", requireAuth, async (_req, res) => {
   const [config] = await db
     .select()
     .from(homepageConfig)
@@ -45,10 +48,10 @@ router.put("/homepage-config", requireAuth, requireRole("admin"), async (req, re
     const [created] = await db
       .insert(homepageConfig)
       .values({
-        hero: parsed.data.hero!,
-        stats: parsed.data.stats!,
-        featuredCourseIds: parsed.data.featuredCourseIds,
-        sectionLayout: parsed.data.sectionLayout,
+        hero: parsed.data.hero ?? DEFAULT_HERO,
+        stats: parsed.data.stats ?? DEFAULT_STATS,
+        featuredCourseIds: parsed.data.featuredCourseIds ?? [],
+        sectionLayout: parsed.data.sectionLayout ?? {},
       })
       .returning();
     res.json(created);

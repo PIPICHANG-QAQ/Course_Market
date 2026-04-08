@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db, courseRatings, courses, users } from "@workspace/db";
 import { ListRatingsQueryParams, SubmitRatingBody } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
@@ -24,6 +24,22 @@ router.post("/ratings", requireAuth, async (req, res) => {
   const parsed = SubmitRatingBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request body", details: parsed.error.issues });
+    return;
+  }
+
+  const [existingRating] = await db
+    .select()
+    .from(courseRatings)
+    .where(
+      and(
+        eq(courseRatings.courseId, parsed.data.courseId),
+        eq(courseRatings.userId, req.user!.userId)
+      )
+    )
+    .limit(1);
+
+  if (existingRating) {
+    res.status(409).json({ error: "You have already rated this course" });
     return;
   }
 

@@ -29,7 +29,7 @@ router.get("/series/:id", async (req, res) => {
   res.json({ ...item, courses: seriesCourses });
 });
 
-router.post("/series", requireAuth, requireRole("admin", "creator"), async (req, res) => {
+router.post("/series", requireAuth, requireRole("admin"), async (req, res) => {
   const parsed = CreateSeriesBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request body", details: parsed.error.issues });
@@ -40,7 +40,7 @@ router.post("/series", requireAuth, requireRole("admin", "creator"), async (req,
   res.status(201).json(created);
 });
 
-router.put("/series/:id", requireAuth, requireRole("admin", "creator"), async (req, res) => {
+router.put("/series/:id", requireAuth, requireRole("admin"), async (req, res) => {
   const parsed = CreateSeriesBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request body" });
