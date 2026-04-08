@@ -51,6 +51,8 @@ type EditingItem = {
   isNew: boolean;
   id?: string;
   groupCode: string;
+  dictCode: string;
+  dictName: string;
   label: string;
   value: string;
   sortOrder: number;
@@ -134,11 +136,16 @@ export default function AdminDictionaryPage() {
 
   const openNewItem = () => {
     if (!selectedGroup) return;
+    const existingCodes = [...new Set(items.map(i => i.dictCode))];
+    const firstCode = existingCodes[0] ?? "";
+    const firstItem = items.find(i => i.dictCode === firstCode);
     setItemDialog({
       open: true,
       data: {
         isNew: true,
         groupCode: selectedGroup.code,
+        dictCode: firstCode,
+        dictName: firstItem?.dictName ?? "",
         label: "",
         value: "",
         sortOrder: items.length + 1,
@@ -154,7 +161,9 @@ export default function AdminDictionaryPage() {
       data: {
         isNew: false,
         id: item.id,
-        groupCode: item.dictCode,
+        groupCode: selectedGroup?.code ?? "",
+        dictCode: item.dictCode,
+        dictName: item.dictName,
         label: item.label,
         value: item.value,
         sortOrder: item.sortOrder,
@@ -171,13 +180,16 @@ export default function AdminDictionaryPage() {
       toast({ title: "请填写显示名称和值", variant: "destructive" });
       return;
     }
+    if (d.isNew && (!d.dictCode.trim() || !d.dictName.trim())) {
+      toast({ title: "请填写子分类编码和名称", variant: "destructive" });
+      return;
+    }
     try {
       if (d.isNew) {
-        const grp = groups.find(g => g.code === d.groupCode);
         await addItem({
-          groupId: grp?.id ?? "",
-          dictCode: d.groupCode,
-          dictName: grp?.name ?? "",
+          groupId: selectedGroup?.id ?? "",
+          dictCode: d.dictCode,
+          dictName: d.dictName,
           label: d.label,
           value: d.value,
           sortOrder: d.sortOrder,
@@ -350,89 +362,113 @@ export default function AdminDictionaryPage() {
                     <p className="text-xs mt-1">点击右上角添加</p>
                   </div>
                 ) : (
-                  items.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 group transition-colors"
-                    >
-                      <div className="flex flex-col gap-0.5">
-                        <button
-                          className="text-slate-300 hover:text-slate-600 disabled:opacity-20"
-                          disabled={idx === 0}
-                          onClick={async () => {
-                            const prev = items[idx - 1];
-                            await updateItemById(item.id, { sortOrder: prev.sortOrder });
-                            await updateItemById(prev.id, { sortOrder: item.sortOrder });
-                          }}
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          className="text-slate-300 hover:text-slate-600 disabled:opacity-20"
-                          disabled={idx === items.length - 1}
-                          onClick={async () => {
-                            const next = items[idx + 1];
-                            await updateItemById(item.id, { sortOrder: next.sortOrder });
-                            await updateItemById(next.id, { sortOrder: item.sortOrder });
-                          }}
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </button>
-                      </div>
-
-                      {item.color && (
-                        <div
-                          className="w-4 h-4 rounded-full border border-slate-200 shrink-0"
-                          style={{ backgroundColor: item.color }}
-                        />
-                      )}
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-slate-800">{item.label}</span>
-                          <code className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-mono">
-                            {item.value}
-                          </code>
-                        </div>
-                        {item.description && (
-                          <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{item.description}</p>
+                  (() => {
+                    const subGroups: Record<string, typeof items> = {};
+                    for (const item of items) {
+                      const key = item.dictName || item.dictCode;
+                      if (!subGroups[key]) subGroups[key] = [];
+                      subGroups[key].push(item);
+                    }
+                    const subGroupEntries = Object.entries(subGroups);
+                    const hasMultipleSubs = subGroupEntries.length > 1;
+                    return subGroupEntries.map(([subName, subItems]) => (
+                      <div key={subName}>
+                        {hasMultipleSubs && (
+                          <div className="flex items-center gap-2 px-5 py-2 bg-slate-50/80 border-b border-slate-100">
+                            <div className="w-1 h-4 rounded-full bg-blue-400" />
+                            <span className="text-xs font-semibold text-slate-600">{subName}</span>
+                            <code className="text-[10px] bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded font-mono">
+                              {subItems[0]?.dictCode}
+                            </code>
+                            <span className="text-[10px] text-slate-400">· {subItems.length} 项</span>
+                          </div>
                         )}
-                      </div>
+                        {subItems.map((item, idx) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 group transition-colors"
+                          >
+                            <div className="flex flex-col gap-0.5">
+                              <button
+                                className="text-slate-300 hover:text-slate-600 disabled:opacity-20"
+                                disabled={idx === 0}
+                                onClick={async () => {
+                                  const prev = subItems[idx - 1];
+                                  await updateItemById(item.id, { sortOrder: prev.sortOrder });
+                                  await updateItemById(prev.id, { sortOrder: item.sortOrder });
+                                }}
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                className="text-slate-300 hover:text-slate-600 disabled:opacity-20"
+                                disabled={idx === subItems.length - 1}
+                                onClick={async () => {
+                                  const next = subItems[idx + 1];
+                                  await updateItemById(item.id, { sortOrder: next.sortOrder });
+                                  await updateItemById(next.id, { sortOrder: item.sortOrder });
+                                }}
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                            </div>
 
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px] px-1.5 py-0",
-                          item.enabled
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-slate-50 text-slate-400 border-slate-200"
-                        )}
-                      >
-                        {item.enabled ? "启用" : "停用"}
-                      </Badge>
+                            {item.color && (
+                              <div
+                                className="w-4 h-4 rounded-full border border-slate-200 shrink-0"
+                                style={{ backgroundColor: item.color }}
+                              />
+                            )}
 
-                      <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => openEditItem(item)}
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-red-500"
-                          onClick={() =>
-                            setDeleteDialog({ open: true, kind: "item", id: item.id, name: item.label })
-                          }
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium text-slate-800">{item.label}</span>
+                                <code className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-mono">
+                                  {item.value}
+                                </code>
+                              </div>
+                              {item.description && (
+                                <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{item.description}</p>
+                              )}
+                            </div>
+
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "text-[10px] px-1.5 py-0",
+                                item.enabled
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-slate-50 text-slate-400 border-slate-200"
+                              )}
+                            >
+                              {item.enabled ? "启用" : "停用"}
+                            </Badge>
+
+                            <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
+                                onClick={() => openEditItem(item)}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-red-500"
+                                onClick={() =>
+                                  setDeleteDialog({ open: true, kind: "item", id: item.id, name: item.label })
+                                }
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    </div>
-                  ))
+                    ));
+                  })()
                 )}
               </div>
             </>
@@ -506,6 +542,62 @@ export default function AdminDictionaryPage() {
           </DialogHeader>
           {itemDialog.data && (
             <div className="space-y-4 py-2">
+              {itemDialog.data.isNew && (() => {
+                const existingCodes = [...new Map(items.map(i => [i.dictCode, i.dictName])).entries()];
+                if (existingCodes.length === 0) {
+                  return (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label>子分类编码</Label>
+                        <Input
+                          placeholder="如 SUBJECT"
+                          value={itemDialog.data.dictCode}
+                          onChange={e =>
+                            setItemDialog(prev => ({
+                              ...prev,
+                              data: prev.data ? { ...prev.data, dictCode: e.target.value } : null,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>子分类名称</Label>
+                        <Input
+                          placeholder="如「学科」"
+                          value={itemDialog.data.dictName}
+                          onChange={e =>
+                            setItemDialog(prev => ({
+                              ...prev,
+                              data: prev.data ? { ...prev.data, dictName: e.target.value } : null,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+                return existingCodes.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <Label>所属子分类</Label>
+                    <select
+                      className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
+                      value={itemDialog.data.dictCode}
+                      onChange={e => {
+                        const code = e.target.value;
+                        const name = existingCodes.find(([c]) => c === code)?.[1] ?? code;
+                        setItemDialog(prev => ({
+                          ...prev,
+                          data: prev.data ? { ...prev.data, dictCode: code, dictName: name } : null,
+                        }));
+                      }}
+                    >
+                      {existingCodes.map(([code, name]) => (
+                        <option key={code} value={code}>{name}（{code}）</option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null;
+              })()}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label>显示名称</Label>

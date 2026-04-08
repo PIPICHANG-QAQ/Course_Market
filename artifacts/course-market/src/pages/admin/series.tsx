@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useListSeries, useListCourses, type SeriesResponse, type CourseListItem } from "@workspace/api-client-react";
+import { useListSeries, useListCourses, useCreateSeries, useUpdateSeries, useDeleteSeries, type SeriesResponse } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Pencil, Trash2, Layers, BookOpen } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Layers, BookOpen, Loader2 } from "lucide-react";
 
 const GRADES = ["小学", "初中", "高中", "全学段", "小学/初中", "初中/高中"];
 const SUBJECTS = ["数学", "语文", "英语", "科学", "历史", "道德与法治", "信息技术", "美术", "综合"];
@@ -52,17 +53,50 @@ const defaultForm: SeriesForm = {
 };
 
 export default function AdminSeriesPage() {
+  const queryClient = useQueryClient();
   const { data: seriesData } = useListSeries();
   const { data: courseData } = useListCourses({ limit: 200 });
-  const apiSeries = seriesData ?? [];
+  const series = seriesData ?? [];
   const allApiCourses = courseData?.data ?? [];
 
-  const [series, setSeries] = useState<SeriesResponse[]>([]);
-  const [seriesInit, setSeriesInit] = useState(false);
-  if (apiSeries.length > 0 && !seriesInit) {
-    setSeries(apiSeries);
-    setSeriesInit(true);
-  }
+  const createMutation = useCreateSeries({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/series"] });
+        toast({ title: "专题已创建" });
+        setDialogOpen(false);
+      },
+      onError: () => {
+        toast({ title: "创建失败", description: "请稍后重试", variant: "destructive" });
+      },
+    },
+  });
+
+  const updateMutation = useUpdateSeries({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/series"] });
+        toast({ title: "专题已更新" });
+        setDialogOpen(false);
+      },
+      onError: () => {
+        toast({ title: "更新失败", description: "请稍后重试", variant: "destructive" });
+      },
+    },
+  });
+
+  const deleteMutation = useDeleteSeries({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/series"] });
+        toast({ title: "专题已删除" });
+        setDeleteTarget(null);
+      },
+      onError: () => {
+        toast({ title: "删除失败", description: "请稍后重试", variant: "destructive" });
+      },
+    },
+  });
 
   const [search, setSearch] = useState("");
   const [editTarget, setEditTarget] = useState<SeriesResponse | null>(null);
@@ -70,6 +104,8 @@ export default function AdminSeriesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<SeriesForm>(defaultForm);
   const { toast } = useToast();
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
 
   const filtered = series.filter(s =>
     s.title.includes(search) ||
@@ -104,46 +140,31 @@ export default function AdminSeriesPage() {
       return;
     }
     const objectives = form.objectives.split("\n").map(o => o.trim()).filter(Boolean);
-    const tags = form.tags.split(",").map(t => t.trim()).filter(Boolean);
+    const tags = form.tags.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+
+    const body = {
+      title: form.title,
+      description: form.description,
+      subject: form.subject,
+      targetGrade: form.targetGrade,
+      totalDuration: form.totalDuration,
+      tags,
+      courseIds: form.courseIds,
+      objectives,
+      courseCount: form.courseIds.length,
+      coverGradient: editTarget?.coverGradient ?? GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
+    };
 
     if (editTarget) {
-      setSeries(prev => prev.map(s =>
-        s.id === editTarget.id
-          ? {
-              ...s,
-              ...form,
-              objectives,
-              tags,
-              courseCount: form.courseIds.length,
-            }
-          : s
-      ));
-      toast({ title: "专题已更新" });
+      updateMutation.mutate({ id: editTarget.id, data: body });
     } else {
-      const newSeries: SeriesResponse = {
-        id: `s-${Date.now()}`,
-        title: form.title,
-        description: form.description,
-        coverGradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
-        courseCount: form.courseIds.length,
-        totalDuration: form.totalDuration,
-        targetGrade: form.targetGrade,
-        subject: form.subject,
-        tags,
-        courseIds: form.courseIds,
-        objectives,
-      };
-      setSeries(prev => [newSeries, ...prev]);
-      toast({ title: "专题已创建" });
+      createMutation.mutate({ data: body });
     }
-    setDialogOpen(false);
   };
 
   const handleDelete = () => {
     if (!deleteTarget) return;
-    setSeries(prev => prev.filter(s => s.id !== deleteTarget.id));
-    toast({ title: "专题已删除", variant: "destructive" });
-    setDeleteTarget(null);
+    deleteMutation.mutate({ id: deleteTarget.id });
   };
 
   const toggleCourse = (courseId: string) => {
@@ -328,7 +349,10 @@ export default function AdminSeriesPage() {
             <DialogClose asChild>
               <Button variant="outline">取消</Button>
             </DialogClose>
-            <Button onClick={handleSave}>{editTarget ? "保存修改" : "创建专题"}</Button>
+            <Button onClick={handleSave} disabled={isSaving}>
+              {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {editTarget ? "保存修改" : "创建专题"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
