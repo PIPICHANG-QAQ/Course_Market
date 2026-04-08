@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useListUsers, useListOrganizations, type UserResponse } from "@workspace/api-client-react";
+import { useListUsers, useListOrganizations, useCreateUser, useUpdateUser, useDeleteUser, type UserResponse } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useDict } from "@/contexts/DictContext";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -70,17 +71,32 @@ export default function AdminUsersPage() {
   const gradeItems = getEnabledItems("GRADE");
   const userTagItems = getEnabledItems("USER_TAG");
 
-  const { data: userData, refetch } = useListUsers({ limit: 200 });
+  const queryClient = useQueryClient();
+  const { data: userData } = useListUsers({ limit: 200 });
   const { data: orgData } = useListOrganizations({ limit: 200 });
-  const apiUsers = userData?.data ?? [];
+  const users = userData?.data ?? [];
   const apiOrgs = orgData?.data ?? [];
 
-  const [users, setUsers] = useState<UserResponse[]>([]);
-  const [usersInit, setUsersInit] = useState(false);
-  if (apiUsers.length > 0 && !usersInit) {
-    setUsers(apiUsers);
-    setUsersInit(true);
-  }
+  const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+
+  const createUserMutation = useCreateUser({
+    mutation: {
+      onSuccess: () => { invalidateUsers(); toast({ title: "用户已添加" }); setDialogOpen(false); },
+      onError: () => toast({ title: "创建失败，请重试", variant: "destructive" }),
+    },
+  });
+  const updateUserMutation = useUpdateUser({
+    mutation: {
+      onSuccess: () => { invalidateUsers(); toast({ title: "用户信息已更新" }); setDialogOpen(false); },
+      onError: () => toast({ title: "更新失败，请重试", variant: "destructive" }),
+    },
+  });
+  const deleteUserMutation = useDeleteUser({
+    mutation: {
+      onSuccess: () => { invalidateUsers(); toast({ title: "用户已删除", variant: "destructive" }); setDeleteTarget(null); },
+      onError: () => toast({ title: "删除失败，请重试", variant: "destructive" }),
+    },
+  });
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher" | "creator">("all");
@@ -91,6 +107,7 @@ export default function AdminUsersPage() {
   const [roleToggleTarget, setRoleToggleTarget] = useState<UserResponse | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<UserForm>(defaultForm);
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const getOrg = (orgId: string) => apiOrgs.find(o => o.id === orgId);
@@ -129,55 +146,78 @@ export default function AdminUsersPage() {
     setDialogOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name.trim() || !form.email.trim()) {
       toast({ title: "请填写姓名和邮箱", variant: "destructive" });
       return;
     }
-    if (editTarget) {
-      setUsers(prev => prev.map(u => u.id === editTarget.id ? { ...u, ...form } : u));
-      if (drawerUser?.id === editTarget.id) setDrawerUser(u => u ? { ...u, ...form } : u);
-      toast({ title: "用户信息已更新" });
-    } else {
-      const newUser: UserResponse = {
-        id: `user-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        avatarInitials: form.name.slice(0, 2),
-        coursesCompleted: 0,
-        learningHours: 0,
-        ...form,
-        tags: form.tags,
-      };
-      setUsers(prev => [newUser, ...prev]);
-      toast({ title: "用户已添加" });
+    setSaving(true);
+    try {
+      if (editTarget) {
+        await updateUserMutation.mutateAsync({
+          id: editTarget.id,
+          data: {
+            name: form.name,
+            email: form.email,
+            role: form.role,
+            subject: form.subject || undefined,
+            gradeLevel: form.gradeLevel || undefined,
+            school: form.school || undefined,
+            orgId: form.orgId || null,
+            status: form.status,
+            tags: form.tags,
+          },
+        });
+        if (drawerUser?.id === editTarget.id) setDrawerUser(null);
+      } else {
+        await createUserMutation.mutateAsync({
+          data: {
+            name: form.name,
+            email: form.email,
+            password: "123456",
+            role: form.role,
+            avatarInitials: form.name.slice(0, 2),
+            subject: form.subject || undefined,
+            gradeLevel: form.gradeLevel || undefined,
+            school: form.school || undefined,
+            orgId: form.orgId || null,
+            status: form.status,
+            tags: form.tags,
+          },
+        });
+      }
+    } finally {
+      setSaving(false);
     }
-    setDialogOpen(false);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    setUsers(prev => prev.filter(u => u.id !== deleteTarget.id));
+    await deleteUserMutation.mutateAsync({ id: deleteTarget.id });
     if (drawerUser?.id === deleteTarget.id) setDrawerUser(null);
-    toast({ title: "用户已删除", variant: "destructive" });
-    setDeleteTarget(null);
   };
 
-  const toggleStatus = (u: UserResponse, e?: React.MouseEvent) => {
+  const toggleStatus = async (u: UserResponse, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const next = u.status === "active" ? "inactive" : "active";
-    setUsers(prev => prev.map(user => user.id === u.id ? { ...user, status: next } : user));
-    if (drawerUser?.id === u.id) setDrawerUser(d => d ? { ...d, status: next } : d);
-    toast({ title: next === "active" ? "账号已启用" : "账号已停用" });
+    await updateUserMutation.mutateAsync({
+      id: u.id,
+      data: { status: next },
+    });
+    if (drawerUser?.id === u.id) setDrawerUser(null);
   };
 
   const ROLE_LABEL: Record<string, string> = { admin: "管理员", teacher: "教师", creator: "创作者" };
-  const confirmRoleToggle = () => {
+  const confirmRoleToggle = async () => {
     if (!roleToggleTarget) return;
     const newRole: "admin" | "teacher" | "creator" =
       roleToggleTarget.role === "admin" ? "teacher" :
       roleToggleTarget.role === "creator" ? "teacher" : "admin";
-    setUsers(prev => prev.map(u => u.id === roleToggleTarget.id ? { ...u, role: newRole } : u));
-    if (drawerUser?.id === roleToggleTarget.id) setDrawerUser(d => d ? { ...d, role: newRole } : d);
+    await updateUserMutation.mutateAsync({
+      id: roleToggleTarget.id,
+      data: { role: newRole },
+    });
+    if (drawerUser?.id === roleToggleTarget.id) setDrawerUser(null);
     toast({ title: `已将 ${roleToggleTarget.name} 设为${ROLE_LABEL[newRole]}` });
     setRoleToggleTarget(null);
   };
@@ -623,7 +663,7 @@ export default function AdminUsersPage() {
             <DialogClose asChild>
               <Button variant="outline">取消</Button>
             </DialogClose>
-            <Button onClick={handleSave}>{editTarget ? "保存修改" : "添加用户"}</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? "保存中…" : editTarget ? "保存修改" : "添加用户"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

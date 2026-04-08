@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useListOrganizations, useListUsers, type OrgResponse, type UserResponse } from "@workspace/api-client-react";
+import { useListOrganizations, useListUsers, useCreateOrganization, useUpdateOrganization, useDeleteOrganization, type OrgResponse, type UserResponse } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useDict } from "@/contexts/DictContext";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -90,17 +91,32 @@ export default function AdminOrganizationsPage() {
     return ORG_TYPE_PALETTE[idx >= 0 ? idx % ORG_TYPE_PALETTE.length : 7];
   };
 
+  const queryClient = useQueryClient();
   const { data: orgData } = useListOrganizations({ limit: 200 });
   const { data: userData } = useListUsers({ limit: 200 });
-  const apiOrgs = orgData?.data ?? [];
+  const orgs = orgData?.data ?? [];
   const allUsers = userData?.data ?? [];
 
-  const [orgs, setOrgs] = useState<OrgResponse[]>([]);
-  const [orgsInit, setOrgsInit] = useState(false);
-  if (apiOrgs.length > 0 && !orgsInit) {
-    setOrgs(apiOrgs);
-    setOrgsInit(true);
-  }
+  const invalidateOrgs = () => queryClient.invalidateQueries({ queryKey: ["/api/organizations"] });
+
+  const createOrgMutation = useCreateOrganization({
+    mutation: {
+      onSuccess: () => { invalidateOrgs(); toast({ title: "机构已创建" }); setDialogOpen(false); },
+      onError: () => toast({ title: "创建失败，请重试", variant: "destructive" }),
+    },
+  });
+  const updateOrgMutation = useUpdateOrganization({
+    mutation: {
+      onSuccess: () => { invalidateOrgs(); toast({ title: "机构信息已更新" }); setDialogOpen(false); },
+      onError: () => toast({ title: "更新失败，请重试", variant: "destructive" }),
+    },
+  });
+  const deleteOrgMutation = useDeleteOrganization({
+    mutation: {
+      onSuccess: () => { invalidateOrgs(); toast({ title: "机构已删除", variant: "destructive" }); setDeleteTarget(null); },
+      onError: () => toast({ title: "删除失败，请重试", variant: "destructive" }),
+    },
+  });
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("全部");
@@ -110,6 +126,7 @@ export default function AdminOrganizationsPage() {
   const [deleteTarget, setDeleteTarget] = useState<OrgResponse | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<OrgForm>(defaultForm);
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const orgUserCount = (orgId: string) => allUsers.filter(u => u.orgId === orgId).length;
@@ -147,41 +164,67 @@ export default function AdminOrganizationsPage() {
     setDialogOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name.trim()) {
       toast({ title: "请填写机构名称", variant: "destructive" });
       return;
     }
-    if (editTarget) {
-      setOrgs(prev => prev.map(o => o.id === editTarget.id ? { ...o, ...form } : o));
-      if (drawerOrg?.id === editTarget.id) setDrawerOrg(o => o ? { ...o, ...form } : o);
-      toast({ title: "机构信息已更新" });
-    } else {
-      const newOrg: OrgResponse = {
-        id: `org-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        ...form,
-      };
-      setOrgs(prev => [newOrg, ...prev]);
-      toast({ title: "机构已创建" });
+    setSaving(true);
+    try {
+      if (editTarget) {
+        await updateOrgMutation.mutateAsync({
+          id: editTarget.id,
+          data: {
+            name: form.name,
+            type: form.type,
+            province: form.province,
+            city: form.city,
+            address: form.address || undefined,
+            contactName: form.contactName || undefined,
+            contactPhone: form.contactPhone || undefined,
+            email: form.email || undefined,
+            status: form.status,
+            note: form.note || null,
+            tags: form.tags,
+          },
+        });
+        if (drawerOrg?.id === editTarget.id) setDrawerOrg(null);
+      } else {
+        await createOrgMutation.mutateAsync({
+          data: {
+            name: form.name,
+            type: form.type,
+            province: form.province,
+            city: form.city,
+            address: form.address || undefined,
+            contactName: form.contactName || undefined,
+            contactPhone: form.contactPhone || undefined,
+            email: form.email || undefined,
+            status: form.status,
+            note: form.note || undefined,
+            tags: form.tags,
+          },
+        });
+      }
+    } finally {
+      setSaving(false);
     }
-    setDialogOpen(false);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    setOrgs(prev => prev.filter(o => o.id !== deleteTarget.id));
+    await deleteOrgMutation.mutateAsync({ id: deleteTarget.id });
     if (drawerOrg?.id === deleteTarget.id) setDrawerOrg(null);
-    toast({ title: "机构已删除", variant: "destructive" });
-    setDeleteTarget(null);
   };
 
-  const toggleStatus = (org: OrgResponse, e?: React.MouseEvent) => {
+  const toggleStatus = async (org: OrgResponse, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const next = org.status === "active" ? "inactive" : "active";
-    setOrgs(prev => prev.map(o => o.id === org.id ? { ...o, status: next } : o));
-    if (drawerOrg?.id === org.id) setDrawerOrg(o => o ? { ...o, status: next } : o);
-    toast({ title: next === "active" ? `${org.name} 已启用` : `${org.name} 已停用` });
+    await updateOrgMutation.mutateAsync({
+      id: org.id,
+      data: { status: next, tags: org.tags },
+    });
+    if (drawerOrg?.id === org.id) setDrawerOrg(null);
   };
 
   const toggleFormTag = (val: string) => {
@@ -590,7 +633,7 @@ export default function AdminOrganizationsPage() {
             <DialogClose asChild>
               <Button variant="outline">取消</Button>
             </DialogClose>
-            <Button onClick={handleSave}>{editTarget ? "保存修改" : "添加机构"}</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? "保存中…" : editTarget ? "保存修改" : "添加机构"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
