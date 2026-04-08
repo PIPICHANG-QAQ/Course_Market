@@ -53,6 +53,7 @@ type EditingItem = {
   groupCode: string;
   dictCode: string;
   dictName: string;
+  dictLocked?: boolean;
   label: string;
   value: string;
   sortOrder: number;
@@ -134,21 +135,26 @@ export default function AdminDictionaryPage() {
     setGroupDialog({ open: false, data: null });
   };
 
-  const openNewItem = () => {
+  const openNewItem = (presetDictCode?: string, presetDictName?: string, locked?: boolean) => {
     if (!selectedGroup) return;
-    const existingCodes = [...new Set(items.map(i => i.dictCode))];
-    const firstCode = existingCodes[0] ?? "";
-    const firstItem = items.find(i => i.dictCode === firstCode);
+    let dictCode = presetDictCode ?? "";
+    let dictName = presetDictName ?? "";
+    if (!dictCode && items.length > 0) {
+      dictCode = items[0].dictCode;
+      dictName = items[0].dictName;
+    }
+    const subItems = dictCode ? items.filter(i => i.dictCode === dictCode) : items;
     setItemDialog({
       open: true,
       data: {
         isNew: true,
         groupCode: selectedGroup.code,
-        dictCode: firstCode,
-        dictName: firstItem?.dictName ?? "",
+        dictCode,
+        dictName,
+        dictLocked: locked ?? false,
         label: "",
         value: "",
-        sortOrder: items.length + 1,
+        sortOrder: subItems.length + 1,
         enabled: true,
         description: "",
       },
@@ -180,7 +186,7 @@ export default function AdminDictionaryPage() {
       toast({ title: "请填写显示名称和值", variant: "destructive" });
       return;
     }
-    if (d.isNew && (!d.dictCode.trim() || !d.dictName.trim())) {
+    if (d.isNew && (!d.dictCode.trim() || d.dictCode === "__NEW__" || !d.dictName.trim())) {
       toast({ title: "请填写子分类编码和名称", variant: "destructive" });
       return;
     }
@@ -349,10 +355,32 @@ export default function AdminDictionaryPage() {
                   </code>
                   <span className="text-xs text-slate-400">· {items.length} 项</span>
                 </div>
-                <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={openNewItem}>
-                  <Plus className="h-3.5 w-3.5" />
-                  添加字典项
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={() => openNewItem()}>
+                    <Plus className="h-3.5 w-3.5" />
+                    添加字典项
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs text-blue-600 border-blue-200 hover:bg-blue-50" onClick={() => {
+                    if (!selectedGroup) return;
+                    setItemDialog({
+                      open: true,
+                      data: {
+                        isNew: true,
+                        groupCode: selectedGroup.code,
+                        dictCode: "__NEW__",
+                        dictName: "",
+                        label: "",
+                        value: "",
+                        sortOrder: items.length + 1,
+                        enabled: true,
+                        description: "",
+                      },
+                    });
+                  }}>
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    新建子分类
+                  </Button>
+                </div>
               </div>
               <div className="divide-y divide-slate-100">
                 {items.length === 0 ? (
@@ -370,17 +398,25 @@ export default function AdminDictionaryPage() {
                       subGroups[key].push(item);
                     }
                     const subGroupEntries = Object.entries(subGroups);
-                    const hasMultipleSubs = subGroupEntries.length > 1;
                     return subGroupEntries.map(([subName, subItems]) => (
                       <div key={subName}>
-                        {hasMultipleSubs && (
-                          <div className="flex items-center gap-2 px-5 py-2 bg-slate-50/80 border-b border-slate-100">
+                        {subGroupEntries.length >= 1 && (
+                          <div className="flex items-center gap-2 px-5 py-2 bg-slate-50/80 border-b border-slate-100 group/sub">
                             <div className="w-1 h-4 rounded-full bg-blue-400" />
                             <span className="text-xs font-semibold text-slate-600">{subName}</span>
                             <code className="text-[10px] bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded font-mono">
                               {subItems[0]?.dictCode}
                             </code>
                             <span className="text-[10px] text-slate-400">· {subItems.length} 项</span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5 ml-auto opacity-0 group-hover/sub:opacity-100 transition-opacity text-blue-500 hover:text-blue-700 hover:bg-blue-50"
+                              onClick={() => openNewItem(subItems[0]?.dictCode, subName, true)}
+                              title={`向「${subName}」添加字典项`}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </Button>
                           </div>
                         )}
                         {subItems.map((item, idx) => (
@@ -544,59 +580,72 @@ export default function AdminDictionaryPage() {
             <div className="space-y-4 py-2">
               {itemDialog.data.isNew && (() => {
                 const existingCodes = [...new Map(items.map(i => [i.dictCode, i.dictName])).entries()];
-                if (existingCodes.length === 0) {
-                  return (
-                    <div className="grid grid-cols-2 gap-4">
+                const isCustomNew = itemDialog.data.dictCode === "__NEW__" || (itemDialog.data.dictCode === "" && existingCodes.length === 0);
+                const isLocked = itemDialog.data.dictLocked === true;
+                return (
+                  <div className="space-y-3">
+                    {existingCodes.length > 0 && (
                       <div className="space-y-1.5">
-                        <Label>子分类编码</Label>
-                        <Input
-                          placeholder="如 SUBJECT"
-                          value={itemDialog.data.dictCode}
-                          onChange={e =>
-                            setItemDialog(prev => ({
-                              ...prev,
-                              data: prev.data ? { ...prev.data, dictCode: e.target.value } : null,
-                            }))
-                          }
-                        />
+                        <Label>所属子分类</Label>
+                        <select
+                          className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
+                          value={isCustomNew ? "__NEW__" : itemDialog.data.dictCode}
+                          onChange={e => {
+                            const val = e.target.value;
+                            if (val === "__NEW__") {
+                              setItemDialog(prev => ({
+                                ...prev,
+                                data: prev.data ? { ...prev.data, dictCode: "__NEW__", dictName: "" } : null,
+                              }));
+                            } else {
+                              const name = existingCodes.find(([c]) => c === val)?.[1] ?? val;
+                              setItemDialog(prev => ({
+                                ...prev,
+                                data: prev.data ? { ...prev.data, dictCode: val, dictName: name } : null,
+                              }));
+                            }
+                          }}
+                          disabled={isLocked}
+                        >
+                          {existingCodes.map(([code, name]) => (
+                            <option key={code} value={code}>{name}（{code}）</option>
+                          ))}
+                          <option value="__NEW__">＋ 新建子分类…</option>
+                        </select>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label>子分类名称</Label>
-                        <Input
-                          placeholder="如「学科」"
-                          value={itemDialog.data.dictName}
-                          onChange={e =>
-                            setItemDialog(prev => ({
-                              ...prev,
-                              data: prev.data ? { ...prev.data, dictName: e.target.value } : null,
-                            }))
-                          }
-                        />
+                    )}
+                    {(isCustomNew || existingCodes.length === 0) && (
+                      <div className="grid grid-cols-2 gap-4 p-3 rounded-lg border border-blue-100 bg-blue-50/30">
+                        <div className="space-y-1.5">
+                          <Label className="text-blue-700">子分类编码</Label>
+                          <Input
+                            placeholder="如 SUBJECT"
+                            value={itemDialog.data.dictCode === "__NEW__" ? "" : itemDialog.data.dictCode}
+                            onChange={e =>
+                              setItemDialog(prev => ({
+                                ...prev,
+                                data: prev.data ? { ...prev.data, dictCode: e.target.value.toUpperCase() } : null,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-blue-700">子分类名称</Label>
+                          <Input
+                            placeholder="如「学科」"
+                            value={itemDialog.data.dictName}
+                            onChange={e =>
+                              setItemDialog(prev => ({
+                                ...prev,
+                                data: prev.data ? { ...prev.data, dictName: e.target.value } : null,
+                              }))
+                            }
+                          />
+                        </div>
                       </div>
-                    </div>
-                  );
-                }
-                return existingCodes.length > 1 ? (
-                  <div className="space-y-1.5">
-                    <Label>所属子分类</Label>
-                    <select
-                      className="w-full border border-input rounded-md px-3 py-2 text-sm bg-background"
-                      value={itemDialog.data.dictCode}
-                      onChange={e => {
-                        const code = e.target.value;
-                        const name = existingCodes.find(([c]) => c === code)?.[1] ?? code;
-                        setItemDialog(prev => ({
-                          ...prev,
-                          data: prev.data ? { ...prev.data, dictCode: code, dictName: name } : null,
-                        }));
-                      }}
-                    >
-                      {existingCodes.map(([code, name]) => (
-                        <option key={code} value={code}>{name}（{code}）</option>
-                      ))}
-                    </select>
+                    )}
                   </div>
-                ) : null;
+                );
               })()}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
