@@ -15,7 +15,7 @@ export default function MyLearningPage() {
   const { data: courseData } = useListCourses({ limit: 200 });
   const allCourses = courseData?.data ?? [];
 
-  const inProgressRecords = records.filter(r => !r.isCompleted && r.progress > 0);
+  const inProgressRecords = records.filter(r => !r.isCompleted);
   const completedRecords = records.filter(r => r.isCompleted);
   const favoritedRecords = records.filter(r => r.isFavorited);
 
