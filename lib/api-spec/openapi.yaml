@@ -3,20 +3,40 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: 课程超市平台 API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: users
+    description: User management (admin)
+  - name: courses
+    description: Course management
+  - name: series
+    description: Series management
+  - name: learning
+    description: Learning records
+  - name: ratings
+    description: Course ratings
+  - name: organizations
+    description: Organization management (admin)
+  - name: dictionary
+    description: Dictionary management (admin)
+  - name: homepage
+    description: Homepage configuration (admin)
+  - name: certificates
+    description: Certificates
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +44,752 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Not authenticated
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    put:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /courses:
+    get:
+      operationId: listCourses
+      tags: [courses]
+      summary: List courses
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: subject
+          in: query
+          schema:
+            type: string
+        - name: gradeLevel
+          in: query
+          schema:
+            type: string
+        - name: courseType
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: isFeatured
+          in: query
+          schema:
+            type: boolean
+        - name: isRecommended
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Course list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseListResponse"
+    post:
+      operationId: createCourse
+      tags: [courses]
+      summary: Create course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetailResponse"
+
+  /courses/{id}:
+    get:
+      operationId: getCourse
+      tags: [courses]
+      summary: Get course detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Course detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetailResponse"
+    put:
+      operationId: updateCourse
+      tags: [courses]
+      summary: Update course
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCourseRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetailResponse"
+    delete:
+      operationId: deleteCourse
+      tags: [courses]
+      summary: Delete course
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /series:
+    get:
+      operationId: listSeries
+      tags: [series]
+      summary: List series
+      responses:
+        "200":
+          description: Series list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SeriesResponse"
+    post:
+      operationId: createSeries
+      tags: [series]
+      summary: Create series
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSeriesRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesResponse"
+
+  /series/{id}:
+    get:
+      operationId: getSeries
+      tags: [series]
+      summary: Get series detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Series detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesDetailResponse"
+    put:
+      operationId: updateSeries
+      tags: [series]
+      summary: Update series
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSeriesRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesResponse"
+    delete:
+      operationId: deleteSeries
+      tags: [series]
+      summary: Delete series
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /learning/enroll:
+    post:
+      operationId: enrollCourse
+      tags: [learning]
+      summary: Enroll in a course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollRequest"
+      responses:
+        "201":
+          description: Enrolled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningRecordResponse"
+
+  /learning/records:
+    get:
+      operationId: getLearningRecords
+      tags: [learning]
+      summary: Get current user learning records
+      responses:
+        "200":
+          description: Learning records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LearningRecordResponse"
+
+  /learning/progress:
+    put:
+      operationId: updateProgress
+      tags: [learning]
+      summary: Update lecture completion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProgressRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningRecordResponse"
+
+  /learning/favorite:
+    patch:
+      operationId: toggleFavorite
+      tags: [learning]
+      summary: Toggle favorite on a course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToggleFavoriteRequest"
+      responses:
+        "200":
+          description: Toggled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningRecordResponse"
+
+  /ratings:
+    get:
+      operationId: listRatings
+      tags: [ratings]
+      summary: List ratings for a course
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ratings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RatingResponse"
+    post:
+      operationId: submitRating
+      tags: [ratings]
+      summary: Submit a rating
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRatingRequest"
+      responses:
+        "201":
+          description: Rating submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RatingResponse"
+
+  /organizations:
+    get:
+      operationId: listOrganizations
+      tags: [organizations]
+      summary: List organizations
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Organization list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgListResponse"
+    post:
+      operationId: createOrganization
+      tags: [organizations]
+      summary: Create organization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrgRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgResponse"
+
+  /organizations/{id}:
+    get:
+      operationId: getOrganization
+      tags: [organizations]
+      summary: Get organization
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Organization detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgResponse"
+    put:
+      operationId: updateOrganization
+      tags: [organizations]
+      summary: Update organization
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrgRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgResponse"
+    delete:
+      operationId: deleteOrganization
+      tags: [organizations]
+      summary: Delete organization
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /dicts:
+    get:
+      operationId: listDicts
+      tags: [dictionary]
+      summary: Get all dict groups with items
+      responses:
+        "200":
+          description: Dictionary groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DictGroupResponse"
+
+  /dicts/groups:
+    post:
+      operationId: createDictGroup
+      tags: [dictionary]
+      summary: Create dict group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDictGroupRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictGroupResponse"
+
+  /dicts/groups/{id}:
+    put:
+      operationId: updateDictGroup
+      tags: [dictionary]
+      summary: Update dict group
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDictGroupRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictGroupResponse"
+
+  /dicts/items:
+    post:
+      operationId: createDictItem
+      tags: [dictionary]
+      summary: Create dict item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDictItemRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictItemResponse"
+
+  /dicts/items/{id}:
+    put:
+      operationId: updateDictItem
+      tags: [dictionary]
+      summary: Update dict item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDictItemRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictItemResponse"
+    delete:
+      operationId: deleteDictItem
+      tags: [dictionary]
+      summary: Delete dict item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /homepage-config:
+    get:
+      operationId: getHomepageConfig
+      tags: [homepage]
+      summary: Get homepage config
+      responses:
+        "200":
+          description: Homepage config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomepageConfigResponse"
+    put:
+      operationId: updateHomepageConfig
+      tags: [homepage]
+      summary: Update homepage config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHomepageConfigRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomepageConfigResponse"
+
+  /certificates/{courseId}:
+    get:
+      operationId: getCertificate
+      tags: [certificates]
+      summary: Get certificate for a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Certificate data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateResponse"
+        "404":
+          description: No certificate available
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +797,935 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required: [email, password]
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        avatarInitials:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        school:
+          type: string
+        orgId:
+          type: string
+          nullable: true
+        status:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        coursesCompleted:
+          type: integer
+        learningHours:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, email, role, avatarInitials, status, tags, coursesCompleted, learningHours]
+
+    UserListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserResponse"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    CreateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        avatarInitials:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        school:
+          type: string
+        orgId:
+          type: string
+          nullable: true
+        status:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required: [name, email, password, role]
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        avatarInitials:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        school:
+          type: string
+        orgId:
+          type: string
+          nullable: true
+        status:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+
+    CourseListItem:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        instructor:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        courseType:
+          type: string
+        level:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        duration:
+          type: string
+        lessonCount:
+          type: integer
+        enrollCount:
+          type: integer
+        rating:
+          type: number
+        ratingCount:
+          type: integer
+        coverGradient:
+          type: string
+        isFeatured:
+          type: boolean
+        isRecommended:
+          type: boolean
+        status:
+          type: string
+        description:
+          type: string
+      required: [id, title, instructor, subject, gradeLevel, courseType, level, tags, duration, lessonCount, enrollCount, rating, ratingCount, coverGradient, isFeatured, isRecommended, status]
+
+    CourseListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseListItem"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    SectionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        sortOrder:
+          type: integer
+        lectures:
+          type: array
+          items:
+            $ref: "#/components/schemas/LectureResponse"
+      required: [id, title, sortOrder, lectures]
+
+    LectureResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+        duration:
+          type: string
+        isFree:
+          type: boolean
+        sortOrder:
+          type: integer
+        videoFilename:
+          type: string
+          nullable: true
+        videoSize:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        materials:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaterialResponse"
+      required: [id, title, type, duration, isFree, sortOrder, materials]
+
+    MaterialResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        size:
+          type: string
+        type:
+          type: string
+      required: [id, filename, size, type]
+
+    AttachmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        filename:
+          type: string
+        size:
+          type: string
+        requiresEnrollment:
+          type: boolean
+      required: [id, name, description, category, filename, size, requiresEnrollment]
+
+    CertificateConfigResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        mode:
+          type: string
+          nullable: true
+        title:
+          type: string
+        description:
+          type: string
+        issuer:
+          type: string
+          nullable: true
+        sealText:
+          type: string
+          nullable: true
+        customFilename:
+          type: string
+          nullable: true
+        customFileSize:
+          type: string
+          nullable: true
+        customFileType:
+          type: string
+          nullable: true
+      required: [enabled, title, description]
+
+    CourseDetailResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        instructor:
+          type: string
+        instructorTitle:
+          type: string
+        instructorBio:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        courseType:
+          type: string
+        level:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+        whatYouLearn:
+          type: array
+          items:
+            type: string
+        requirements:
+          type: array
+          items:
+            type: string
+        targetAudience:
+          type: array
+          items:
+            type: string
+        duration:
+          type: string
+        lessonCount:
+          type: integer
+        enrollCount:
+          type: integer
+        rating:
+          type: number
+        ratingCount:
+          type: integer
+        coverGradient:
+          type: string
+        isFeatured:
+          type: boolean
+        isRecommended:
+          type: boolean
+        status:
+          type: string
+        relatedCourseIds:
+          type: array
+          items:
+            type: string
+        requiredLectureIds:
+          type: array
+          items:
+            type: string
+          nullable: true
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectionResponse"
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentResponse"
+        certificate:
+          $ref: "#/components/schemas/CertificateConfigResponse"
+          nullable: true
+      required: [id, title, instructor, subject, gradeLevel, courseType, level, tags, description, duration, lessonCount, enrollCount, rating, ratingCount, coverGradient, isFeatured, isRecommended, status, sections, attachments]
+
+    CreateCourseRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        instructor:
+          type: string
+        instructorTitle:
+          type: string
+        instructorBio:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        courseType:
+          type: string
+        level:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+        whatYouLearn:
+          type: array
+          items:
+            type: string
+        requirements:
+          type: array
+          items:
+            type: string
+        targetAudience:
+          type: array
+          items:
+            type: string
+        duration:
+          type: string
+        lessonCount:
+          type: integer
+        coverGradient:
+          type: string
+        isFeatured:
+          type: boolean
+        isRecommended:
+          type: boolean
+        status:
+          type: string
+      required: [title, instructor, subject, gradeLevel, courseType]
+
+    UpdateCourseRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        instructor:
+          type: string
+        instructorTitle:
+          type: string
+        instructorBio:
+          type: string
+        subject:
+          type: string
+        gradeLevel:
+          type: string
+        courseType:
+          type: string
+        level:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+        whatYouLearn:
+          type: array
+          items:
+            type: string
+        requirements:
+          type: array
+          items:
+            type: string
+        targetAudience:
+          type: array
+          items:
+            type: string
+        duration:
+          type: string
+        lessonCount:
+          type: integer
+        coverGradient:
+          type: string
+        isFeatured:
+          type: boolean
+        isRecommended:
+          type: boolean
+        status:
+          type: string
+        relatedCourseIds:
+          type: array
+          items:
+            type: string
+        requiredLectureIds:
+          type: array
+          items:
+            type: string
+          nullable: true
+
+    SeriesResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        coverGradient:
+          type: string
+        courseCount:
+          type: integer
+        totalDuration:
+          type: string
+        targetGrade:
+          type: string
+        subject:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        courseIds:
+          type: array
+          items:
+            type: string
+        objectives:
+          type: array
+          items:
+            type: string
+      required: [id, title, description, coverGradient, courseCount, totalDuration, targetGrade, subject, tags, courseIds, objectives]
+
+    SeriesDetailResponse:
+      allOf:
+        - $ref: "#/components/schemas/SeriesResponse"
+        - type: object
+          properties:
+            courses:
+              type: array
+              items:
+                $ref: "#/components/schemas/CourseListItem"
+
+    CreateSeriesRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        coverGradient:
+          type: string
+        courseCount:
+          type: integer
+        totalDuration:
+          type: string
+        targetGrade:
+          type: string
+        subject:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        courseIds:
+          type: array
+          items:
+            type: string
+        objectives:
+          type: array
+          items:
+            type: string
+      required: [title, description]
+
+    EnrollRequest:
+      type: object
+      properties:
+        courseId:
+          type: string
+      required: [courseId]
+
+    LearningRecordResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        courseId:
+          type: string
+        progress:
+          type: integer
+        isCompleted:
+          type: boolean
+        isFavorited:
+          type: boolean
+        completedLectureIds:
+          type: array
+          items:
+            type: string
+      required: [id, userId, courseId, progress, isCompleted, isFavorited, completedLectureIds]
+
+    UpdateProgressRequest:
+      type: object
+      properties:
+        courseId:
+          type: string
+        lectureId:
+          type: string
+        progress:
+          type: integer
+      required: [courseId, lectureId, progress]
+
+    ToggleFavoriteRequest:
+      type: object
+      properties:
+        courseId:
+          type: string
+      required: [courseId]
+
+    CreateRatingRequest:
+      type: object
+      properties:
+        courseId:
+          type: string
+        stars:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+      required: [courseId, stars]
+
+    RatingResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        courseId:
+          type: string
+        userId:
+          type: string
+        stars:
+          type: integer
+        comment:
+          type: string
+        authorName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, courseId, userId, stars, comment, authorName, createdAt]
+
+    OrgResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        address:
+          type: string
+        contactName:
+          type: string
+        contactPhone:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+        note:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, type, province, city, status, tags]
+
+    OrgListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgResponse"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    CreateOrgRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        address:
+          type: string
+        contactName:
+          type: string
+        contactPhone:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+        note:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required: [name, type, province, city]
+
+    UpdateOrgRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        address:
+          type: string
+        contactName:
+          type: string
+        contactPhone:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+        note:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+
+    DictItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        groupId:
+          type: string
+        dictCode:
+          type: string
+        dictName:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        sortOrder:
+          type: integer
+        enabled:
+          type: boolean
+        description:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+      required: [id, groupId, dictCode, dictName, label, value, sortOrder, enabled]
+
+    DictGroupResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        sortOrder:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DictItemResponse"
+      required: [id, code, name, enabled, sortOrder, items]
+
+    CreateDictGroupRequest:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        sortOrder:
+          type: integer
+      required: [code, name]
+
+    UpdateDictGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    CreateDictItemRequest:
+      type: object
+      properties:
+        groupId:
+          type: string
+        dictCode:
+          type: string
+        dictName:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        sortOrder:
+          type: integer
+        enabled:
+          type: boolean
+        description:
+          type: string
+        color:
+          type: string
+      required: [groupId, dictCode, dictName, label, value]
+
+    UpdateDictItemRequest:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+        sortOrder:
+          type: integer
+        enabled:
+          type: boolean
+        description:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+
+    HomepageConfigResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        hero:
+          type: object
+          properties:
+            title:
+              type: string
+            subtitle:
+              type: string
+            searchPlaceholder:
+              type: string
+          required: [title, subtitle, searchPlaceholder]
+        stats:
+          type: object
+          properties:
+            courses:
+              type: integer
+            teachers:
+              type: integer
+            hours:
+              type: integer
+            certificates:
+              type: integer
+          required: [courses, teachers, hours, certificates]
+        featuredCourseIds:
+          type: array
+          items:
+            type: string
+        sectionLayout:
+          type: object
+      required: [id, hero, stats, featuredCourseIds, sectionLayout]
+
+    UpdateHomepageConfigRequest:
+      type: object
+      properties:
+        hero:
+          type: object
+          properties:
+            title:
+              type: string
+            subtitle:
+              type: string
+            searchPlaceholder:
+              type: string
+          required: [title, subtitle, searchPlaceholder]
+        stats:
+          type: object
+          properties:
+            courses:
+              type: integer
+            teachers:
+              type: integer
+            hours:
+              type: integer
+            certificates:
+              type: integer
+          required: [courses, teachers, hours, certificates]
+        featuredCourseIds:
+          type: array
+          items:
+            type: string
+        sectionLayout:
+          type: object
+
+    CertificateResponse:
+      type: object
+      properties:
+        courseId:
+          type: string
+        courseTitle:
+          type: string
+        userName:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+        certificate:
+          $ref: "#/components/schemas/CertificateConfigResponse"
+      required: [courseId, courseTitle, userName, completedAt, certificate]

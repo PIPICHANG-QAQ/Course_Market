@@ -82,6 +82,22 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ### API Server (`artifacts/api-server`)
 - **Type**: Express 5 backend
 - **Preview path**: `/api`
+- **Auth**: JWT cookie-based (`httpOnly`, 7-day expiry); `JWT_SECRET` env var (fail-fast in production)
+- **Middleware**: cookie-parser, CORS (credentials), pino-http logging
+- **Route modules** (all in `src/routes/`):
+  - `auth.ts` — POST `/auth/login`, POST `/auth/logout`, GET `/auth/me`
+  - `users.ts` — CRUD `/users` (admin-only)
+  - `courses.ts` — GET `/courses` (public), GET `/courses/:id` (with sections/lectures/materials/attachments/certificate), POST/PUT/DELETE (admin/creator)
+  - `series.ts` — CRUD `/series` (public read, admin/creator write)
+  - `learning.ts` — POST `/learning/enroll`, GET `/learning/records`, PUT `/learning/progress`, PATCH `/learning/favorite` (all require auth)
+  - `ratings.ts` — GET `/ratings?courseId=`, POST `/ratings` (auth required)
+  - `organizations.ts` — CRUD `/organizations` (admin-only)
+  - `dictionary.ts` — GET `/dicts` (public), POST/PUT/DELETE groups & items (admin-only)
+  - `homepage.ts` — GET/PUT `/homepage-config` (public read, admin write)
+  - `certificates.ts` — GET `/certificates/:courseId` (auth required, must have completed course)
+- **Auth lib**: `src/lib/auth.ts` — `signToken`, `requireAuth`, `requireRole(...roles)` middleware
+- **Zod validation**: All request bodies and query params validated via generated `@workspace/api-zod` schemas (safeParse)
+- **DB queries**: Drizzle ORM relational queries with `db.query.*` for nested includes
 
 ## Database Schema (`lib/db`)
 
