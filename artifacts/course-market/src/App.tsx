@@ -1,3 +1,4 @@
+import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -39,12 +40,28 @@ import { CreatorCoursesProvider, useCreatorCourses } from "@/contexts/CreatorCou
 
 const queryClient = new QueryClient();
 
+function PublicRoute({ children }: { children: React.ReactNode }) {
+  const { isLoading } = useAuth();
+  if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
+  return <Layout>{children}</Layout>;
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, showLoginModal } = useAuth();
+  const triggered = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!isLoading && !user && !triggered.current) {
+      triggered.current = true;
+      showLoginModal("请登录后访问此页面");
+    }
+  }, [isLoading, user, showLoginModal]);
 
   if (isLoading) return <div className="h-screen w-full flex items-center justify-center">Loading...</div>;
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    return <Navigate to="/home" replace />;
+  }
 
   return <Layout>{children}</Layout>;
 }
@@ -103,17 +120,18 @@ function Router() {
       <Routes>
         <Route path="/" element={
           user?.role === "admin" ? <Navigate to="/admin/overview" replace /> :
-          user ? <Navigate to="/home" replace /> :
-          <Navigate to="/portal" replace />
+          <Navigate to="/home" replace />
         } />
         <Route path="/portal" element={<PortalPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
-        <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
-        <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
-        <Route path="/courses/:id" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
-        <Route path="/series" element={<ProtectedRoute><SeriesListPage /></ProtectedRoute>} />
-        <Route path="/series/:id" element={<ProtectedRoute><SeriesDetailPage /></ProtectedRoute>} />
+
+        <Route path="/home" element={<PublicRoute><HomePage /></PublicRoute>} />
+        <Route path="/courses" element={<PublicRoute><CourseListPage /></PublicRoute>} />
+        <Route path="/courses/:id" element={<PublicRoute><CourseDetailPage /></PublicRoute>} />
+        <Route path="/series" element={<PublicRoute><SeriesListPage /></PublicRoute>} />
+        <Route path="/series/:id" element={<PublicRoute><SeriesDetailPage /></PublicRoute>} />
+
         <Route path="/my-learning" element={<ProtectedRoute><MyLearningPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/certificate/:id" element={<ProtectedRoute><CertificatePage /></ProtectedRoute>} />

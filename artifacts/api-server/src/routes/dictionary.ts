@@ -11,7 +11,7 @@ import { requireAuth, requireRole } from "../lib/auth";
 
 const router: IRouter = Router();
 
-router.get("/dicts", requireAuth, async (_req, res) => {
+router.get("/dicts", async (_req, res) => {
   const groups = await db.query.dictGroups.findMany({
     with: { items: { orderBy: (i, { asc }) => [asc(i.sortOrder)] } },
     orderBy: (g, { asc }) => [asc(g.sortOrder)],

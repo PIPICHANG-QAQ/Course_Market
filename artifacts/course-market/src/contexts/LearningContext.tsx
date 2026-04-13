@@ -13,8 +13,8 @@ type LearningContextType = {
   isLoading: boolean;
   isEnrolled: (courseId: string) => boolean;
   getRecord: (courseId: string) => LearningRecordResponse | undefined;
-  enroll: (courseId: string) => Promise<void>;
-  toggleFavorite: (courseId: string) => Promise<void>;
+  enroll: (courseId: string) => Promise<boolean>;
+  toggleFavorite: (courseId: string) => Promise<boolean>;
   completeLecture: (courseId: string, lectureId: string, totalLectures: number) => Promise<void>;
   hasCertificate: (courseId: string) => boolean;
   refetch: () => Promise<void>;
@@ -23,7 +23,7 @@ type LearningContextType = {
 const LearningContext = createContext<LearningContextType | undefined>(undefined);
 
 export function LearningProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, requireLogin } = useAuth();
   const [records, setRecords] = useState<LearningRecordResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -50,15 +50,22 @@ export function LearningProvider({ children }: { children: ReactNode }) {
   const getRecord = (courseId: string) => records.find(r => r.courseId === courseId);
   const isEnrolled = (courseId: string) => !!getRecord(courseId);
 
-  const enroll = async (courseId: string) => {
-    if (isEnrolled(courseId)) return;
+  const enroll = async (courseId: string): Promise<boolean> => {
+    if (isEnrolled(courseId)) return true;
+    const ok = await requireLogin("登录后即可报名学习课程");
+    if (!ok) return false;
     try {
       const rec = await enrollCourse({ courseId });
       setRecords(prev => [...prev, rec]);
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   };
 
-  const toggleFavorite = async (courseId: string) => {
+  const toggleFavorite = async (courseId: string): Promise<boolean> => {
+    const ok = await requireLogin("登录后即可收藏课程");
+    if (!ok) return false;
     try {
       const rec = await apiToggleFavorite({ courseId });
       setRecords(prev => {
@@ -68,10 +75,14 @@ export function LearningProvider({ children }: { children: ReactNode }) {
         }
         return [...prev, rec];
       });
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const completeLecture = async (courseId: string, lectureId: string, totalLectures: number) => {
+    if (!user) return;
     try {
       const existing = getRecord(courseId);
       const completedCount = existing ? new Set([...existing.completedLectureIds, lectureId]).size : 1;

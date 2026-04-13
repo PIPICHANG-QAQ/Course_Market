@@ -217,10 +217,12 @@ export default function CourseDetailPage() {
 
   const canSubmitRating = enrolled && meetsCompletionCriteria && !alreadyRated;
 
-  const handleEnroll = () => {
-    enroll(course.id);
-    toast({ title: "已成功报名，开始学习吧！" });
-    if (allLectures[0]) setActiveLectureId(allLectures[0].id);
+  const handleEnroll = async () => {
+    const ok = await enroll(course.id);
+    if (ok) {
+      toast({ title: "已成功报名，开始学习吧！" });
+      if (allLectures[0]) setActiveLectureId(allLectures[0].id);
+    }
   };
 
   const handleMarkComplete = () => {
@@ -329,7 +331,7 @@ export default function CourseDetailPage() {
                     </Button>
                   )}
                   <Button variant="outline" className="w-full border-slate-600 text-slate-300 hover:text-white hover:border-slate-400"
-                    onClick={() => { if (!enrolled) { enroll(course.id); } toggleFavorite(course.id); toast({ title: record?.isFavorited ? "已取消收藏" : "已收藏课程" }); }}>
+                    onClick={async () => { const wasFav = record?.isFavorited; const ok = await toggleFavorite(course.id); if (ok) toast({ title: wasFav ? "已取消收藏" : "已收藏课程" }); }}>
                     <Heart className={`mr-2 h-4 w-4 ${record?.isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
                     {record?.isFavorited ? '取消收藏' : '收藏课程'}
                   </Button>
